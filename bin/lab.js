@@ -5,17 +5,18 @@ import { fileURLToPath } from 'node:url';
 import * as COMMANDS from '../src/application/commands.js';
 import { resolveSettings, validateSandboxName } from '../src/domain/config.js';
 import { BAD_INPUT, FAILED, failure } from '../src/domain/failure.js';
-import { holdsHome, loadSettingsFile, resolveFolder, resolveHome, scanFolder } from '../src/infrastructure/files.js';
+import { canOpenFolder, holdsHome, loadSettingsFile, resolveFolder, resolveHome, scanFolder } from '../src/infrastructure/files.js';
 import { createRunner } from '../src/infrastructure/runner.js';
 import { createSandboxes, inspectMachine } from '../src/infrastructure/sbx.js';
 import { addFile, loadSpecKit, readSetup, removeLeftovers } from '../src/infrastructure/speckit.js';
 
 const USAGE = `Usage:
   lab doctor
-  lab create <name> <folder> [more folders] [--no-speckit]
+  lab create <name> <folder> [more folders] [--read <folder>]... [--no-speckit]
   lab run <name>`;
 
 const NO_SPECKIT = '--no-speckit';
+const READ = '--read';
 const CONFIG_PATH = fileURLToPath(new URL('../lab.config.json', import.meta.url));
 
 // Runs one command and returns the exit code. Tests replace the second argument.
@@ -33,19 +34,21 @@ export async function main(argv, overrides = {}) {
   };
   try {
     const [name, ...rest] = argv;
-    const args = name === 'create' ? rest.filter((arg) => arg !== NO_SPECKIT) : rest;
+    const { args, context, specKit } = name === 'create' ? readOptions(rest) : { args: rest, context: [], specKit: true };
     checkUsage(name, args);
     const settings = resolveSettings(loadSettingsFile(configPath), env);
     return await commands[name]({
       args,
+      context,
       settings,
-      specKit: !rest.includes(NO_SPECKIT),
+      specKit,
       print,
       platform: process.platform,
       files: {
         resolveFolder,
         scanFolder,
         holdsHome,
+        canOpenFolder,
         resolveHome: () => resolveHome(getHome),
         loadSpecKit,
         readSetup,
@@ -64,13 +67,35 @@ export async function main(argv, overrides = {}) {
   }
 }
 
+// Takes the options of create out of its arguments. --read is followed by a folder and can be repeated.
+function readOptions(rest) {
+  const args = [];
+  const context = [];
+  const remaining = [...rest];
+  while (remaining.length > 0) {
+    const arg = remaining.shift();
+    if (arg === READ) {
+      const folder = remaining.shift();
+      if (folder === undefined || [READ, NO_SPECKIT].includes(folder)) throw wrongUsage();
+      context.push(folder);
+    } else if (arg !== NO_SPECKIT) {
+      args.push(arg);
+    }
+  }
+  return { args, context, specKit: !rest.includes(NO_SPECKIT) };
+}
+
 function checkUsage(name, args) {
   const usable =
     (name === 'doctor' && args.length === 0) ||
     (name === 'create' && args.length >= 2) ||
     (name === 'run' && args.length === 1);
-  if (!usable) throw failure(USAGE, 'use one of the commands shown above', BAD_INPUT);
+  if (!usable) throw wrongUsage();
   if (name !== 'doctor') validateSandboxName(args[0]);
+}
+
+function wrongUsage() {
+  return failure(USAGE, 'use one of the commands shown above', BAD_INPUT);
 }
 
 // Start only when run as a program, including through the link npm creates. Tests import this file.

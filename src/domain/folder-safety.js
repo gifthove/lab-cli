@@ -13,6 +13,12 @@ const KINDS = {
     'move credential files out of the folder, or list each exact path in its .labignore if it is safe to share',
   ],
   'bad-exception': ['is not an exact file path', 'use exact paths such as config/.env.example, without wildcards'],
+  'linked-checkout': ['keeps its Git data outside the folder', 'use the main checkout of this repository instead'],
+  'other-repository': [
+    'is a Git repository that lab-cli cannot protect',
+    'move nested, linked and bare Git repositories out of the project folder',
+  ],
+  overlap: ['overlaps a project folder', 'use a separate folder with --read, or leave out --read'],
 };
 
 // Returns a line for each problem and one line with every fix that applies.
@@ -44,16 +50,46 @@ export function scanProblems({ credentialFiles, unreadable, labignore }) {
   ];
 }
 
-// True if both lists hold the same folders, in any order.
+// A context folder is one that the agent can only read. It must be separate from every project folder.
+export function overlapProblems(context, folders, platform) {
+  return context.filter((path) => folders.some((folder) => overlaps(path, folder, platform))).map((path) => ({ kind: 'overlap', path }));
+}
+
+// Finds the context folders among a sandbox's mounts, which are { host, target, readOnly, added }.
+export function contextFolders(mounts, platform) {
+  const { join } = platform === 'win32' ? win32 : posix;
+  const isGitData = ({ host }) => mounts.some((mount) => !mount.readOnly && samePath(join(mount.host, '.git'), host, platform));
+  return mounts.filter((mount) => mount.added && mount.readOnly && !isGitData(mount));
+}
+
+// True if the agent can change every project folder, and can only read exactly the context folders.
+export function sameAccess(mounts, { folders, context }, platform) {
+  const readable = contextFolders(mounts, platform).map(({ host }) => host);
+  const writable = mounts.filter((mount) => !mount.readOnly).map(({ host }) => host);
+  return (
+    sameFolders(readable, context, platform) &&
+    folders.every((folder) => writable.some((path) => samePath(path, folder, platform))) &&
+    overlapProblems(context, writable, platform).length === 0
+  );
+}
+
+// True if both lists hold the same folders, in any order. Ignores the .git mounts that lab-cli adds, and
+// the ":ro" that sbx may show after a read-only folder.
 export function sameFolders(first, second, platform) {
-  const [a, b] = [first, second].map((folders) => new Set(folders.map((path) => comparable(path, platform))));
+  const [a, b] = [first, second].map((folders) => new Set(withoutGitMounts(folders, platform).map((path) => comparable(path, platform))));
   return a.size === b.size && [...a].every((path) => b.has(path));
+}
+
+function withoutGitMounts(folders, platform) {
+  const { join } = platform === 'win32' ? win32 : posix;
+  const plain = folders.map((path) => path.replace(/:ro$/, ''));
+  return plain.filter((path) => !plain.some((folder) => samePath(join(folder, '.git'), path, platform)));
 }
 
 export function isCredentialName(fileName) {
   const name = fileName.toLowerCase();
   return (
-    ['.env', 'id_rsa', 'credentials.json'].includes(name) ||
+    ['.env', 'id_rsa', 'credentials.json', '.credentials.json'].includes(name) ||
     name.startsWith('.env.') ||
     name.endsWith('.pem') ||
     name.endsWith('.key')
@@ -68,9 +104,17 @@ function isRoot(path, platform) {
 }
 
 // True if `inner` is `outer` or is somewhere inside it.
-function contains(outer, inner, platform) {
+export function contains(outer, inner, platform) {
   const { sep } = platform === 'win32' ? win32 : posix;
   return comparable(inner + sep, platform).startsWith(comparable(outer + sep, platform));
+}
+
+function overlaps(first, second, platform) {
+  return contains(first, second, platform) || contains(second, first, platform);
+}
+
+export function samePath(first, second, platform) {
+  return comparable(first, platform) === comparable(second, platform);
 }
 
 // Windows and macOS normally ignore letter case in paths.

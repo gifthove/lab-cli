@@ -2,7 +2,9 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createSandboxes, inspectMachine } from '../src/infrastructure/sbx.js';
 import { createFakeRunner } from '../test-support/fake-runner.js';
-import { addedRule, balancedPolicy, denyByDefault, fallbackOnlyPolicy, networkRule, sandboxes } from '../test-support/sbx-samples.js';
+import {
+  addedRule, additionalWorkspaces, allowedAnswer, balancedPolicy, defaultDenial, denyByDefault, fallbackOnlyPolicy, inspected, networkRule, protectedMounts, ruleDenial, sandboxes,
+} from '../test-support/sbx-samples.js';
 
 const LIST = ['ls', '--json', '--no-input'];
 const POLICY = ['policy', 'ls', '--json', '--no-input'];
@@ -132,9 +134,9 @@ test('stops when the sandbox list is not recognized', async () => {
   await assert.rejects(find({ code: 1, stdout: '[]', stderr: 'private' }), isFailure);
 });
 
-test('creates a sandbox with its agent and folders', async () => {
-  const args = ['create', '--no-input', '--name', 'demo', 'claude', '/a b', '/c'];
-  const sandbox = { name: 'demo', agent: 'claude', folders: ['/a b', '/c'] };
+test('creates a sandbox with a fixed, empty tool set and read-only repository data', async () => {
+  const args = ['create', '--no-input', '--name', 'demo', '--static-mcp', 'none', 'claude', '/a b', '/c', '/a b/.git:ro', '/docs:ro'];
+  const sandbox = { name: 'demo', agent: 'claude', folders: ['/a b', '/c'], readOnly: ['/a b/.git'], context: ['/docs'] };
   await operate(args, {}, (sandboxes) => sandboxes.create(sandbox));
   await assert.rejects(operate(args, { code: 1, stderr: 'private' }, (sandboxes) => sandboxes.create(sandbox)), isFailure);
 });
@@ -161,4 +163,104 @@ test('allows a host for one sandbox only', async () => {
   const args = ['policy', 'allow', 'network', '--sandbox', 'demo', 'example.com', '--no-input'];
   await operate(args, {}, (sandboxes) => sandboxes.allowHost('demo', 'example.com'));
   await assert.rejects(operate(args, { code: 1 }, (sandboxes) => sandboxes.allowHost('demo', 'example.com')), isFailure);
+});
+
+const inspectDemo = (value, result) =>
+  operate(['inspect', 'demo', '--json', '--no-input'], { stdout: JSON.stringify(value), ...result }, (sandboxes) => sandboxes.inspect('demo'));
+
+test('reads the mounts and tools of a sandbox', async () => {
+  assert.deepEqual(await inspectDemo(inspected), {
+    mounts: [
+      { host: 'C:\\work\\app', target: '/c/work/app', readOnly: false, added: false },
+      { host: 'C:\\state\\agent-skills', target: '/home/agent/.claude/skills', readOnly: true, added: false },
+    ],
+    fixedTools: false,
+    toolServers: [],
+  });
+  const fixed = await inspectDemo({ ...inspected, mcp_mode: 'static', mcp_servers: ['one', { name: 'two' }, 3] });
+  assert.equal(fixed.fixedTools, true);
+  assert.deepEqual(fixed.toolServers, ['one', 'two', '<server>']);
+});
+
+test('stops when the description of a sandbox is not recognized', async () => {
+  const [mount] = inspected.host_mounts;
+  const changes = [
+    { name: 'other' },
+    { mcp_mode: undefined },
+    { mcp_mode: 'private' },
+    { mcp_servers: null },
+    { runtime_mounts: undefined },
+    { runtime_mounts: [{ anything: 'private' }] },
+    { host_mounts: undefined },
+    { host_mounts: [{ ...mount, read_only: 'false' }] },
+    { host_mounts: [{ ...mount, host_path: undefined }] },
+    { host_mounts: [null] },
+    { additional_workspaces: 'private' },
+    { additional_workspaces: [null] },
+    { additional_workspaces: [{ path: 'C:\\work\\app' }] },
+    { additional_workspaces: [{ dir: 'C:\\not\\mounted' }] },
+  ];
+  for (const change of changes) {
+    await assert.rejects(inspectDemo({ ...inspected, ...change }), isFailure, JSON.stringify(change));
+  }
+  for (const stdout of ['', '{"name": "demo", "host_', 'null', 'private']) {
+    await assert.rejects(inspectDemo(null, { stdout }), isFailure, stdout);
+  }
+  await assert.rejects(inspectDemo(inspected, { code: 1 }), isFailure);
+});
+
+const WEB = { method: 'POST', url: 'https://api.github.com/graphql' };
+const webArgs = ['policy', 'check', 'http', '--sandbox', 'demo', '--json', '--method', 'POST', WEB.url, '--no-input'];
+const decide = (value, result) =>
+  operate(webArgs, { stdout: JSON.stringify(value), ...result }, (sandboxes) => sandboxes.decide('demo', WEB));
+
+test('asks what sbx decides for a request, and tells a rule from the default', async () => {
+  assert.equal(await decide(allowedAnswer), 'allow');
+  assert.equal(await decide(ruleDenial), 'deny');
+  assert.equal(await decide({ ...ruleDenial, deny_kind: undefined }), 'deny');
+  assert.equal(await decide(defaultDenial), 'default-deny');
+  // The exit code for a denied request is not documented, so the answer alone counts.
+  assert.equal(await decide(ruleDenial, { code: 1 }), 'deny');
+  const args = ['policy', 'check', 'network', '--sandbox', 'demo', '--json', 'github.com:22', '--no-input'];
+  const result = { stdout: JSON.stringify(defaultDenial) };
+  assert.equal(await operate(args, result, (sandboxes) => sandboxes.decide('demo', { address: 'github.com:22' })), 'default-deny');
+});
+
+test('an answer that is not recognized is never taken as a decision', async () => {
+  const answers = [
+    null,
+    {},
+    { ...allowedAnswer, allowed: 'true' },
+    { ...allowedAnswer, context: 'sandbox:other' },
+    { ...ruleDenial, rule: undefined, deny_kind: undefined },
+  ];
+  for (const answer of answers) await assert.rejects(decide(answer), isFailure, JSON.stringify(answer));
+  for (const stdout of ['', '{"allowed": tr', 'private']) await assert.rejects(decide(null, { stdout }), isFailure, stdout);
+  await assert.rejects(decide(null, { found: false, code: null, stdout: '' }), isFailure);
+});
+
+test('adds a rule for one sandbox only', async () => {
+  const cases = [
+    [{ decision: 'deny', host: 'github.com', methods: 'ANY', path: '/x/**' }, ['deny', 'github.com', '--method', 'ANY', '--path', '/x/**']],
+    [{ decision: 'deny', host: 'github.com', methods: 'ANY', query: 'a=b' }, ['deny', 'github.com', '--method', 'ANY', '--query', 'a=b']],
+    [{ decision: 'allow', host: '**.github.com', methods: 'GET,HEAD' }, ['allow', '**.github.com', '--method', 'GET,HEAD']],
+    [{ decision: 'deny', host: 'github.com:22' }, ['deny', 'github.com:22']],
+  ];
+  for (const [rule, [decision, ...rest]] of cases) {
+    const args = ['policy', decision, 'network', '--sandbox', 'demo', ...rest, '--no-input'];
+    await operate(args, {}, (sandboxes) => sandboxes.addRule('demo', rule));
+    await assert.rejects(operate(args, { code: 1, stderr: 'private' }, (sandboxes) => sandboxes.addRule('demo', rule)), isFailure);
+  }
+});
+
+test('tells the folders that were added from those of sbx itself', async () => {
+  const { mounts } = await inspectDemo({ ...inspected, host_mounts: protectedMounts, additional_workspaces: additionalWorkspaces });
+  assert.deepEqual(mounts.map((mount) => mount.added), [false, true, false]);
+});
+
+test('passes instructions to the agent as one option after its own', async () => {
+  const start = (args, sandbox) => operate(args, {}, (sandboxes) => sandboxes.start({ name: 'demo', agent: 'claude', ...sandbox }));
+  await start(['run', 'claude', '--name', 'demo'], {});
+  const text = 'Read these: /a b; /c';
+  await start(['run', 'claude', '--name', 'demo', '--', '--append-system-prompt', text], { instructions: text });
 });

@@ -5,12 +5,13 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { main } from '../bin/lab.js';
 import { createFakeRunner } from '../test-support/fake-runner.js';
+import { checkRules, inspect } from '../test-support/protection.js';
 import { balancedPolicy } from '../test-support/sbx-samples.js';
 
 const json = (value) => ({ stdout: JSON.stringify(value) });
 const sbx = (args, result) => ({ tool: 'sbx', args, result });
 
-// Runs a command for a sandbox that exists and has no rules of its own yet.
+// Runs a command for a sandbox that exists, is protected and allows no hosts of its own yet.
 async function lab(t, command, { file, env = {}, expectHosts = [], agent = 'claude' }) {
   const root = realpathSync.native(mkdtempSync(join(tmpdir(), 'lab-cli-')));
   t.after(() => rmSync(root, { recursive: true, force: true }));
@@ -28,10 +29,12 @@ async function lab(t, command, { file, env = {}, expectHosts = [], agent = 'clau
       sbx(['policy', 'ls', '--json', '--no-input'], json(balancedPolicy)),
       sbx(['secret', 'ls', '--service', 'anthropic', '-q', '--no-input']),
       list,
+      inspect([app]),
+      ...checkRules(),
       sbx(['policy', 'ls', 'demo', '--json', '--no-input'], json({ rules: [] })),
       ...expectHosts.map((host) => sbx(['policy', 'allow', 'network', '--sandbox', 'demo', host, '--no-input'])),
     ],
-    run: [list, sbx(['run', agent, '--name', 'demo'])],
+    run: [list, inspect([app]), ...checkRules(), sbx(['run', agent, '--name', 'demo'])],
   };
   const fake = createFakeRunner(file ? scripts[command] : []);
   const lines = [];
@@ -39,7 +42,7 @@ async function lab(t, command, { file, env = {}, expectHosts = [], agent = 'clau
   const args = command === 'create' ? ['create', 'demo', app, '--no-speckit'] : ['run', 'demo'];
   const code = await main(args, { run: fake.run, configPath, env, getHome: () => join(root, 'home'), print, printError: print });
   fake.verify();
-  return { code, notes: lines.filter((line) => line.startsWith('NOTE')), text: lines.join('\n') };
+  return { code, notes: lines.filter((line) => line.includes('overridden by')), text: lines.join('\n') };
 }
 
 const file = { allowedHosts: ['a.example.com'], agent: 'claude' };

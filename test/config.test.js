@@ -102,3 +102,10 @@ test('rejects empty and invalid variables by name', () => {
 test('the file must be valid even when every setting is overridden', () => {
   assertInvalid(() => resolveSettings({}, { LAB_ALLOWED_HOSTS: 'a.com', LAB_AGENT: 'claude' }), /allowedHosts/);
 });
+
+test('refuses hosts whose access lab-cli sets itself, in the file and in the variable', () => {
+  for (const host of ['github.com', 'API.github.com:443', '*.github.com', '*.com', 'x.ghe.com', 'mcp-proxy.anthropic.com', 'example.com:22']) {
+    assertInvalid(() => validateSettings({ ...valid, allowedHosts: [host] }), /allowedHosts.*lab-cli sets/);
+    assertInvalid(() => resolveSettings(valid, { LAB_ALLOWED_HOSTS: `a.com,${host}` }), /LAB_ALLOWED_HOSTS.*lab-cli sets/);
+  }
+});

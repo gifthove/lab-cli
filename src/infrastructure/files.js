@@ -29,6 +29,15 @@ export function resolveFolder(path) {
   }
 }
 
+export function canOpenFolder(path) {
+  try {
+    readdirSync(path);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 // Returns the real home folder. `getHome` is os.homedir, which can fail.
 export function resolveHome(getHome) {
   let home = null;
@@ -61,9 +70,11 @@ function fileIdentity(path) {
   return ino === 0n ? null : `${dev}:${ino}`;
 }
 
-// Searches every subfolder for credential-looking names. Links are reported by name, never followed.
+// Searches every subfolder for credential-looking names and Git repositories. Links are reported by name,
+// never followed. A repository is { kind, path, data }: `data` is the real folder with its history, or null.
 export function scanFolder(root, readFolder = readdirSync) {
   const credentialFiles = [];
+  const repositories = [];
   const unreadable = [];
   const pending = [''];
   while (pending.length > 0) {
@@ -75,15 +86,45 @@ export function scanFolder(root, readFolder = readdirSync) {
       unreadable.push(folder || '.');
       continue;
     }
+    if (isBareRepository(folder, entries)) repositories.push({ kind: 'bare', path: folder || '.', data: join(root, folder) });
     for (const entry of entries) {
       const path = folder ? `${folder}/${entry.name}` : entry.name;
+      if (isGitName(entry.name)) repositories.push(describeRepository(root, path, entry));
       if (entry.isDirectory()) pending.push(path);
       else if (isCredentialName(entry.name)) credentialFiles.push(path);
     }
   }
   const labignore = readLabignore(join(root, '.labignore'));
   if (labignore === null) unreadable.push('.labignore');
-  return { credentialFiles: credentialFiles.sort(), unreadable, labignore: labignore ?? '' };
+  return { credentialFiles: credentialFiles.sort(), repositories, unreadable, labignore: labignore ?? '' };
+}
+
+// Windows and macOS treat .GIT as .git.
+function isGitName(name) {
+  return name.toLowerCase() === '.git';
+}
+
+// Everything inside a .git folder belongs to the repository that is reported for that folder.
+function isBareRepository(folder, entries) {
+  const names = entries.map((entry) => entry.name.toLowerCase());
+  return ['head', 'objects', 'refs'].every((name) => names.includes(name)) && !folder.split('/').some(isGitName);
+}
+
+function describeRepository(root, path, entry) {
+  if (entry.isDirectory()) return { kind: 'folder', path, data: join(root, path) };
+  if (!entry.isFile()) return { kind: 'link', path, data: null };
+  return { kind: 'pointer', path, data: readPointer(join(root, path)) };
+}
+
+// A .git file holds "gitdir: <path>". The path is not simplified first, because that would skip over links in it.
+function readPointer(file) {
+  try {
+    const target = /^gitdir: (.+?)\r?\n?$/.exec(readFileSync(file, 'utf8'))?.[1];
+    if (target === undefined) return null;
+    return resolveFolder(isAbsolute(target) ? target : `${dirname(file)}/${target}`);
+  } catch {
+    return null;
+  }
 }
 
 // Returns '' if there is no file, or null if it cannot be used. A link could point at a private file.

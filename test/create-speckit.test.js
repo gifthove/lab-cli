@@ -6,6 +6,7 @@ import { test } from 'node:test';
 import { main } from '../bin/lab.js';
 import { addFile } from '../src/infrastructure/speckit.js';
 import { createFakeRunner } from '../test-support/fake-runner.js';
+import { inspect, setRules } from '../test-support/protection.js';
 import { balancedPolicy } from '../test-support/sbx-samples.js';
 
 const VERSION_FILE = '.specify/init-options.json';
@@ -37,7 +38,9 @@ function setUp(t) {
       script ?? [
         ...checks(),
         list(),
-        sbx(['create', '--no-input', '--name', 'demo', 'claude', ...folders]),
+        sbx(['create', '--no-input', '--name', 'demo', '--static-mcp', 'none', 'claude', ...folders]),
+        inspect(folders),
+        ...setRules(),
         sbx(['policy', 'ls', 'demo', '--json', '--no-input'], json({ rules: [] })),
         sbx(['policy', 'allow', 'network', '--sandbox', 'demo', 'a.example.com', '--no-input']),
       ],
@@ -157,7 +160,7 @@ test('stops before any change when a link leads outside the project', async (t) 
   assertStopped(absent, 1, mention);
   assert.doesNotMatch(absent.err, /Sandbox demo exists/);
   const existing = list({ name: 'demo', agent: 'claude', workspaces: [app] });
-  const present = await create({ script: [...checks(), existing] });
+  const present = await create({ script: [...checks(), existing, inspect([app])] });
   assertStopped(present, 1, mention);
   assert.match(present.err, /^Sandbox demo exists/);
   assert.deepEqual(readdirSync(join(root, 'outside')), []);
