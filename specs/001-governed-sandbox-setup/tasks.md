@@ -113,13 +113,13 @@ sandbox and which stop without changing anything
 
 > Write these first and confirm that they fail
 
-- [ ] T029 [US3] Write `run` tests in `test/run.test.js` for both US3 acceptance scenarios, sbx missing, the agent's exit code being returned, and no `doctor` or folder checks being repeated
+- [X] T029 [US3] Write `run` tests in `test/run.test.js` for both US3 acceptance scenarios, sbx missing, the agent's exit code being returned, and no `doctor` or folder checks being repeated
 
 ### Implementation for User Story 3
 
-- [ ] T030 [US3] Extend `src/infrastructure/sbx.js` with an interactive start using `sbx run <agent> --name <name>` per research.md R4 (depends on T026)
-- [ ] T031 [US3] Implement `run` in `src/application/commands.js` per contracts/cli.md (depends on T027, T030)
-- [ ] T032 [US3] Connect `run` in `bin/lab.js` and confirm that `test/run.test.js` passes
+- [X] T030 [US3] Extend `src/infrastructure/sbx.js` with an interactive start using `sbx run <agent> --name <name>` per research.md R4 (depends on T026)
+- [X] T031 [US3] Implement `run` in `src/application/commands.js` per contracts/cli.md (depends on T027, T030)
+- [X] T032 [US3] Connect `run` in `bin/lab.js` and confirm that `test/run.test.js` passes
 
 **Checkpoint**: The full daily workflow works
 
@@ -137,13 +137,13 @@ confirm which value takes effect
 > Write these first and confirm that they fail
 
 - [X] T033 [P] [US4] Extend `test/config.test.js` with override tests covering data-model.md `Settings.overridden`, full replacement of the host list, hosts not in the file, and empty or invalid variables
-- [ ] T034 [P] [US4] Write tests in `test/settings.test.js` for all three US4 acceptance scenarios and for the `NOTE` line appearing in `create` and `run`
+- [X] T034 [P] [US4] Write tests in `test/settings.test.js` for all three US4 acceptance scenarios and for the `NOTE` line appearing in `create` and `run`
 
 ### Implementation for User Story 4
 
 - [X] T035 [US4] Implement `LAB_ALLOWED_HOSTS` and `LAB_AGENT` in `src/domain/config.js` per contracts/configuration.md, recording data-model.md `Settings.overridden` (depends on T010)
-- [ ] T036 [US4] Pass the environment into settings in `bin/lab.js` (depends on T032, T035)
-- [ ] T037 [US4] Print the `NOTE` line for overridden settings that `create` and `run` use in `src/application/commands.js` (depends on T031, T035)
+- [X] T036 [US4] Pass the environment into settings in `bin/lab.js` (depends on T032, T035)
+- [X] T037 [US4] Print the `NOTE` line for overridden settings that `create` and `run` use in `src/application/commands.js` (depends on T031, T035)
 
 **Checkpoint**: All four stories work
 
@@ -151,7 +151,7 @@ confirm which value takes effect
 
 ## Phase 7: Polish & Cross-Cutting Concerns
 
-- [ ] T038 [P] Write `README.md` with prerequisites, the three commands, settings, `.labignore`, and the limits recorded in the spec and research.md R9 and R10
+- [X] T038 [P] Write `README.md` with prerequisites, the three commands, settings, `.labignore`, and the limits recorded in the spec and research.md R9 and R10
 - [ ] T039 Review everything in `bin/` and `src/` against Principle VII: simplify anything unclear, and have someone new to the code confirm that they can read it in 30 minutes
 - [ ] T040 Confirm that `.github/workflows/test.yml` passes on Windows, macOS and Ubuntu
 - [ ] T041 Follow `specs/001-governed-sandbox-setup/quickstart.md` on Windows, macOS and Ubuntu with a real sbx, and time the first run against SC-001

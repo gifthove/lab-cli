@@ -1,4 +1,5 @@
 import { evaluateChecks } from '../domain/checks.js';
+import { VARIABLES } from '../domain/config.js';
 import { failure } from '../domain/failure.js';
 import { describeProblems, locationProblems, sameFolders, scanProblems } from '../domain/folder-safety.js';
 
@@ -9,6 +10,7 @@ export async function doctor({ inspectMachine, print }) {
 }
 
 export async function create({ args, settings, print, inspectMachine, files, sandboxes, home, platform }) {
+  printOverrides(settings, ['allowedHosts', 'agent'], print);
   if (!(await runChecks({ inspectMachine, print }))) return 1;
 
   const [name, ...paths] = args;
@@ -31,6 +33,21 @@ export async function create({ args, settings, print, inspectMachine, files, san
   print(`Sandbox ${name} is ready. Start it with "lab run ${name}"`);
   print('On first run, type /login inside Claude Code to sign in with your Claude subscription');
   return 0;
+}
+
+// Does not repeat the checks that create made.
+export async function run({ args: [name], settings, print, sandboxes }) {
+  printOverrides(settings, ['agent'], print);
+  const existing = await sandboxes.find(name);
+  if (!existing) throw failure(`There is no sandbox named ${name}`, `run "lab create ${name} <folder>" first`);
+  stopOnOtherAgent(existing, settings.agent);
+  return sandboxes.start(existing);
+}
+
+function printOverrides({ overridden }, used, print) {
+  for (const name of used.filter((name) => overridden.includes(name))) {
+    print(`NOTE  ${name} overridden by ${VARIABLES[name]}`);
+  }
 }
 
 // Returns the real path of each folder, or stops with every problem found in any of them.
@@ -66,11 +83,12 @@ function stopOnConflict(existing, wanted, platform) {
       'use another sandbox name, or give exactly those folders',
     );
   }
-  if (existing.agent !== wanted.agent) {
-    throw failure(
-      `Sandbox ${existing.name} already exists with another agent: ${existing.agent}`,
-      `use another sandbox name, or set the agent to ${existing.agent}`,
-    );
+  stopOnOtherAgent(existing, wanted.agent);
+}
+
+function stopOnOtherAgent({ name, agent }, wantedAgent) {
+  if (agent !== wantedAgent) {
+    throw failure(`Sandbox ${name} exists with another agent: ${agent}`, `use another sandbox, or set the agent to ${agent}`);
   }
 }
 

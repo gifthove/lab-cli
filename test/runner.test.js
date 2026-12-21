@@ -67,6 +67,18 @@ test('interactive mode attaches the terminal and captures nothing', async () => 
   assert.deepEqual([result.stdout, result.stderr], ['', '']);
 });
 
+test('Ctrl+C reaches only the interactive program, not lab-cli', async () => {
+  const before = process.listenerCount('SIGINT');
+  let during;
+  const { start } = fakeStart((child) => {
+    during = process.listenerCount('SIGINT');
+    child.emit('close', 0);
+  });
+  await createRunner({ start })('sbx', ['run'], { interactive: true });
+  assert.equal(during, before + 1);
+  assert.equal(process.listenerCount('SIGINT'), before);
+});
+
 test('uses a shell for .cmd tools on Windows only', async () => {
   const windows = fakeStart(exitWith(0));
   await createRunner({ start: windows.start, platform: 'win32' })('az', ['account', 'show']);

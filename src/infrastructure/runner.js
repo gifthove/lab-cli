@@ -19,11 +19,23 @@ export function createRunner({ start = spawn, platform = process.platform } = {}
       stdio: interactive ? 'inherit' : ['ignore', 'pipe', 'pipe'],
       windowsHide: !interactive,
     };
+    if (interactive) return attached(() => finish(start(tool, args, options)));
     if (!shell) return finish(start(tool, args, options));
 
     if (!args.every((arg) => SAFE_IN_SHELL.test(arg))) throw new Error(`Unsafe shell argument for ${tool}`);
     return finish(start([tool, ...args].join(' '), [], options));
   };
+}
+
+// Leaves Ctrl+C to the program that has the terminal, so lab-cli does not end before it.
+async function attached(action) {
+  const ignore = () => {};
+  process.on('SIGINT', ignore);
+  try {
+    return await action();
+  } finally {
+    process.off('SIGINT', ignore);
+  }
 }
 
 // Waits for the program to end. Failing is a result, not an exception.

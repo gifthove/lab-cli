@@ -24,12 +24,14 @@ export async function inspectMachine(run) {
   };
 }
 
-// The sandbox operations that create needs.
+// The sandbox operations that create and run need.
 export function createSandboxes(run) {
   return {
     // Returns { name, agent, folders }, or null if there is no such sandbox.
     async find(name) {
-      const list = readJson(await sbx(run, ['ls', '--json']));
+      const result = await sbx(run, ['ls', '--json']);
+      if (!result.found) throw failure('sbx is not installed', 'run "lab doctor" and follow its fixes');
+      const list = readJson(result);
       const recognized = Array.isArray(list) && list.every((item) => typeof item?.name === 'string');
       const found = recognized ? list.find((item) => item.name === name) : undefined;
       if (recognized && !found) return null;
@@ -42,6 +44,13 @@ export function createSandboxes(run) {
     async create({ name, agent, folders }) {
       const { code } = await run('sbx', ['create', '--no-input', '--name', name, agent, ...folders]);
       if (code !== 0) throw failure(`Could not create sandbox ${name}`, 'run "sbx diagnose", then rerun this command');
+    },
+
+    // Hands the terminal to the agent and returns its exit code.
+    async start({ name, agent }) {
+      const { code } = await run('sbx', ['run', agent, '--name', name], { interactive: true });
+      if (code === null) throw failure(`The session in ${name} ended unexpectedly`, 'run "lab doctor", then try again');
+      return code;
     },
 
     // Hosts allowed by rules that belong to this sandbox alone.

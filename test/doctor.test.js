@@ -19,7 +19,7 @@ async function doctor({ git = {}, list = {}, policy = {}, secrets = {} } = {}) {
   const fake = createFakeRunner(calls);
   const lines = [];
   const print = (line) => lines.push(line);
-  const code = await main(['doctor'], { run: fake.run, print, printError: print });
+  const code = await main(['doctor'], { run: fake.run, env: {}, print, printError: print });
   fake.verify();
   return { code, text: lines.join('\n') };
 }

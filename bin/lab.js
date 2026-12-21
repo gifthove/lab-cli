@@ -2,8 +2,8 @@
 import { realpathSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { fileURLToPath } from 'node:url';
-import { create, doctor } from '../src/application/commands.js';
-import { validateSandboxName, validateSettings } from '../src/domain/config.js';
+import * as COMMANDS from '../src/application/commands.js';
+import { resolveSettings, validateSandboxName } from '../src/domain/config.js';
 import { BAD_INPUT, FAILED, failure } from '../src/domain/failure.js';
 import { loadSettingsFile, resolveFolder, scanFolder } from '../src/infrastructure/files.js';
 import { createRunner } from '../src/infrastructure/runner.js';
@@ -16,13 +16,12 @@ const USAGE = `Usage:
 
 const CONFIG_PATH = fileURLToPath(new URL('../lab.config.json', import.meta.url));
 
-const COMMANDS = { doctor, create };
-
 // Runs one command and returns the exit code. Tests replace the second argument.
 export async function main(argv, overrides = {}) {
-  const { commands, configPath, home, run, print, printError } = {
+  const { commands, configPath, env, home, run, print, printError } = {
     commands: COMMANDS,
     configPath: CONFIG_PATH,
+    env: process.env,
     home: homedir(),
     run: createRunner(),
     print: console.log,
@@ -32,8 +31,7 @@ export async function main(argv, overrides = {}) {
   try {
     const [name, ...args] = argv;
     checkUsage(name, args);
-    const settings = validateSettings(loadSettingsFile(configPath));
-    if (!commands[name]) throw failure(`"${name}" is not available yet`, 'update lab-cli to a version that includes it');
+    const settings = resolveSettings(loadSettingsFile(configPath), env);
     return await commands[name]({
       args,
       settings,

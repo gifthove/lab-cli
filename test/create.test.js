@@ -44,6 +44,7 @@ function setUp(t) {
     const output = { out: '', err: '' };
     const code = await main(['create', 'demo', ...folders], {
       run: fake.run,
+      env: {},
       configPath,
       home: folder.home,
       print: (line) => (output.out += `${line}\n`),

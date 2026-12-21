@@ -18,6 +18,7 @@ async function lab(args, options = {}) {
   };
   const code = await main(args, {
     run: fake.run,
+    env: {},
     print: (line) => (output.out += `${line}\n`),
     printError: (line) => (output.err += `${line}\n`),
     commands: { doctor: record('doctor'), create: record('create'), run: record('run') },
