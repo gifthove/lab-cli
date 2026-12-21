@@ -30,6 +30,7 @@ Nothing changes before step 4.
 | Different version | `Left Spec Kit <found> in <folder> unchanged. lab-cli provides <version>` | 0 |
 | Unknown version | As above, with `(unknown version)` for the version found | 0 |
 | Scripts with Windows line endings | `WARN` naming each script, with a `Fix:` line | 0 |
+| Scripts without permission to run (macOS and Linux) | `WARN` naming each script, with a `Fix:` line | 0 |
 | Opted out | `Skipped Spec Kit setup` | 0 |
 | Unsupported agent | Failure; the fix mentions `--no-speckit` | 2 |
 | Blocked paths | Failure naming each, and saying that the sandbox exists if it does; the fix mentions `--no-speckit` | 1 |

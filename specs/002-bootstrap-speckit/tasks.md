@@ -71,3 +71,8 @@ existing work.
 - [X] T020 Warn from `src/application/commands.js`, with a one-line fix, when an existing Spec Kit shell script has Windows line endings, which stop it running in the sandbox; name each script, leave it unchanged, and test it in `test/create-speckit.test.js` per FR-004, FR-014 (partial)
 - [X] T021 Say that the sandbox exists, if it does, when blocked paths stop the setup in `src/application/commands.js`; test it in `test/create-speckit.test.js` per FR-009 (partial)
 - [X] T022 Test in `test/create-speckit.test.js` that `--no-speckit` leaves an existing, incomplete setup exactly as it was per US3/AC2, T012 (partial)
+
+## Phase 9: Convergence
+
+- [X] T023 Warn on macOS and Linux, with a one-line fix, when an existing Spec Kit shell script has no permission to run, as after a commit from Windows; name each script, leave it unchanged, and test it in `test/create-speckit.test.js`; change `src/infrastructure/speckit.js` and `src/application/commands.js` per FR-004, FR-014 (partial)
+- [X] T024 Remove temporary files left in the project by a killed run, in `src/infrastructure/speckit.js` and `src/application/commands.js`; test it in `test/speckit.test.js` and `test/create-speckit.test.js` per SC-003, Constitution III (partial)

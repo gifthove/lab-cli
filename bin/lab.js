@@ -8,7 +8,7 @@ import { BAD_INPUT, FAILED, failure } from '../src/domain/failure.js';
 import { holdsHome, loadSettingsFile, resolveFolder, resolveHome, scanFolder } from '../src/infrastructure/files.js';
 import { createRunner } from '../src/infrastructure/runner.js';
 import { createSandboxes, inspectMachine } from '../src/infrastructure/sbx.js';
-import { addFile, loadSpecKit, readSetup } from '../src/infrastructure/speckit.js';
+import { addFile, loadSpecKit, readSetup, removeLeftovers } from '../src/infrastructure/speckit.js';
 
 const USAGE = `Usage:
   lab doctor
@@ -50,6 +50,7 @@ export async function main(argv, overrides = {}) {
         loadSpecKit,
         readSetup,
         addFile,
+        removeLeftovers,
         ...files,
       },
       sandboxes: createSandboxes(run),

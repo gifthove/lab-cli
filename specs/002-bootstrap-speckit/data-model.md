@@ -10,6 +10,7 @@
 - `existing`: text of each bundled path that is already in the project
 - `blocked`: paths that cannot be used: a folder where a file belongs, a file where a folder belongs, a
   link that leads outside the project, or something unreadable
+- `notRunnable`: shell scripts without permission to run; always empty on Windows, which has none
 - `version`: a non-empty string, or unknown
 
 ## Setup plan

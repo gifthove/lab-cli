@@ -50,5 +50,6 @@ fails if a file is already there. Where hard links are not supported, copy it on
 Immediately before writing, check that its nearest existing folder is inside the project.
 
 **Rationale**: A run that is killed leaves no incomplete file under a final name, so a rerun can finish.
+Its temporary file, named after the final one plus `.lab-cli-tmp`, is removed by the next run.
 Renaming would replace an existing file. An agent running in an existing sandbox can change the project, including by adding a
 link that points elsewhere on the engineer's machine. A small window remains between check and write.

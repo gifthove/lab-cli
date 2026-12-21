@@ -105,21 +105,27 @@ function prepareSpecKit(folder, files, sandbox) {
       'correct those paths, or add --no-speckit to this command',
     );
   }
-  return { folder, provided, plan, unusable: scriptsWithWindowsEndings(state.existing) };
+  const { existing, notRunnable } = state;
+  return { folder, provided, plan, notRunnable, windowsEndings: scriptsWithWindowsEndings(existing) };
 }
 
-function addSpecKit(name, { folder, provided, plan, unusable }, { files, print }) {
+function addSpecKit(name, { folder, provided, plan, notRunnable, windowsEndings }, { files, print }) {
   const { version, otherVersion, missing, kept } = plan;
   const place = printable(folder);
-  if (unusable.length > 0) {
-    print(`WARN  Windows line endings stop these Spec Kit scripts working in the sandbox: ${unusable.join(', ')}`);
+  if (windowsEndings.length > 0) {
+    print(`WARN  Windows line endings stop these Spec Kit scripts working in the sandbox: ${windowsEndings.join(', ')}`);
     print('      Fix: convert them to LF line endings, and add "*.sh text eol=lf" to .gitattributes so that Git keeps them');
+  }
+  if (notRunnable.length > 0) {
+    print(`WARN  These Spec Kit scripts do not have permission to run: ${notRunnable.join(', ')}`);
+    print('      Fix: run "chmod +x .specify/scripts/bash/*.sh" in the project, then commit the change so that others get it');
   }
   if (otherVersion !== null) {
     const found = otherVersion === 'unknown' ? '(unknown version)' : printable(otherVersion);
     print(`Left Spec Kit ${found} in ${place} unchanged. lab-cli provides ${version}`);
     return;
   }
+  files.removeLeftovers(folder, [...provided.keys()]);
   for (const path of missing) {
     try {
       files.addFile(folder, path, provided.get(path));

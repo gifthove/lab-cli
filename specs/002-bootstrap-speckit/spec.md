@@ -117,6 +117,10 @@ usual case.
   changes anything, and the fix mentions `--no-speckit`.
 - **Project that is not a Git repository**: setup still works, and no repository is created.
 - **Folder that cannot be written to**: `create` stops with a one-line fix.
+- **Scripts that Git has changed**: if existing Spec Kit scripts cannot run in the sandbox, because they
+  have Windows line endings or no permission to run, `create` names them and gives a fix. It does not
+  change them.
+- **`create` is killed partway**: running it again finishes the setup and leaves no temporary files.
 - **Link that leads outside the project**: if a Spec Kit file would be written through one, `create`
   stops before it changes anything and names the link.
 

@@ -2,6 +2,7 @@ import { closeSync, constants, copyFileSync, linkSync, lstatSync, mkdirSync, ope
 import { dirname, isAbsolute, join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+const LEFTOVER = '.lab-cli-tmp';
 const BUNDLE = fileURLToPath(new URL('../../speckit/files', import.meta.url));
 
 // Returns the Spec Kit files lab-cli ships, as a map from project path to text. Stored names use
@@ -17,18 +18,23 @@ export function loadSpecKit() {
 }
 
 // Reads the given paths in a project. Missing files are left out, and unusable paths are blocked.
+// Windows has no permission to run files, so nothing is reported as not runnable there.
 export function readSetup(folder, paths) {
   const existing = new Map();
   const blocked = [];
+  const notRunnable = [];
   for (const path of paths) {
     try {
       const { target, exists } = locate(folder, path);
-      if (exists) existing.set(path, readFileSync(target, 'utf8'));
+      if (!exists) continue;
+      existing.set(path, readFileSync(target, 'utf8'));
+      const runnable = process.platform === 'win32' || (statSync(target).mode & 0o100) !== 0;
+      if (path.endsWith('.sh') && !runnable) notRunnable.push(path);
     } catch {
       blocked.push(path);
     }
   }
-  return { existing, blocked };
+  return { existing, blocked, notRunnable };
 }
 
 // Adds one file. Fails if it exists. The text goes to a temporary file first, so that being stopped
@@ -37,7 +43,7 @@ export function addFile(folder, path, text, write = writeFileSync, link = linkSy
   const { target, exists } = locate(folder, path);
   if (exists) throw new Error('The file already exists');
   mkdirSync(dirname(target), { recursive: true });
-  const temporary = `${target}.lab-cli-tmp`;
+  const temporary = target + LEFTOVER;
   rmSync(temporary, { force: true }); // left by a run that was stopped
   // Writing to the open file, not its path, means that a link swapped in meanwhile is not followed.
   const file = openSync(temporary, 'wx', path.endsWith('.sh') ? 0o755 : 0o644);
@@ -50,6 +56,18 @@ export function addFile(folder, path, text, write = writeFileSync, link = linkSy
     publish(temporary, target, link);
   } finally {
     rmSync(temporary, { force: true });
+  }
+}
+
+// Removes temporary files that addFile left beside these paths because it was killed.
+export function removeLeftovers(folder, paths) {
+  for (const path of paths) {
+    try {
+      const { target, exists } = locate(folder, path + LEFTOVER);
+      if (exists) rmSync(target);
+    } catch {
+      // Harmless if it stays, and not worth stopping for.
+    }
   }
 }
 

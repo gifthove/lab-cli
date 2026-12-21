@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -193,6 +193,27 @@ test('warns about scripts that Windows line endings would stop, and leaves them 
   const { code, out } = await create();
   assert.equal(code, 0);
   assert.match(out, new RegExp(`^WARN {2}.*Windows line endings.*: ${SCRIPT}\n {6}Fix: .*gitattributes.*$`, 'm'));
+  assert.deepEqual(snapshot(app), before);
+});
+
+const windows = process.platform === 'win32' && 'Windows has no execute permission';
+test('warns about scripts without permission to run, and leaves them alone', { skip: windows }, async (t) => {
+  const { app, create } = setUp(t);
+  await create();
+  assert.doesNotMatch((await create()).out, /permission to run/);
+  chmodSync(join(app, SCRIPT), 0o644);
+  const { code, out } = await create();
+  assert.equal(code, 0);
+  assert.match(out, new RegExp(`^WARN {2}.*permission to run: ${SCRIPT}\n {6}Fix: .*chmod \\+x.*$`, 'm'));
+  assert.equal(statSync(join(app, SCRIPT)).mode & 0o111, 0);
+});
+
+test('a later run removes what a killed run left behind', async (t) => {
+  const { app, create } = setUp(t);
+  await create();
+  const before = snapshot(app);
+  write(app, `${TEMPLATE}.lab-cli-tmp`, 'par');
+  assert.equal((await create()).code, 0);
   assert.deepEqual(snapshot(app), before);
 });
 

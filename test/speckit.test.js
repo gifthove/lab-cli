@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { planSetup, scriptsWithWindowsEndings } from '../src/domain/speckit.js';
-import { addFile, loadSpecKit, readSetup } from '../src/infrastructure/speckit.js';
+import { addFile, loadSpecKit, readSetup, removeLeftovers } from '../src/infrastructure/speckit.js';
 
 const VERSION_FILE = '.specify/init-options.json';
 const TEMPLATE = '.specify/templates/plan-template.md';
@@ -98,7 +98,7 @@ test('reads only the files that exist', (t) => {
   const folder = temporaryFolder(t);
   mkdirSync(join(folder, '.specify/templates'), { recursive: true });
   writeFileSync(join(folder, TEMPLATE), 'mine');
-  assert.deepEqual(readSetup(folder, [TEMPLATE, SKILL]), { existing: new Map([[TEMPLATE, 'mine']]), blocked: [] });
+  assert.deepEqual(readSetup(folder, [TEMPLATE, SKILL]), { existing: new Map([[TEMPLATE, 'mine']]), blocked: [], notRunnable: [] });
 });
 
 test('reports a folder in place of a file, and a file in place of a folder', (t) => {
@@ -154,6 +154,16 @@ test('a file appears under its name only once it is complete', (t) => {
   addFile(folder, other, 'whole');
   assert.equal(readFileSync(join(folder, other), 'utf8'), 'whole');
   assert.deepEqual(readdirSync(join(folder, '.specify/templates')).sort(), ['plan-template.md', 'spec-template.md']);
+});
+
+test('removes only leftovers of its own, and only inside the project', (t) => {
+  const [folder, outside] = [temporaryFolder(t), temporaryFolder(t)];
+  for (const name of ['a.md', 'a.md.lab-cli-tmp', 'other.lab-cli-tmp']) writeFileSync(join(folder, name), '');
+  writeFileSync(join(outside, 'b.md.lab-cli-tmp'), '');
+  linkFolder(outside, join(folder, 'linked'));
+  removeLeftovers(folder, ['a.md', 'linked/b.md', 'missing/c.md']);
+  assert.deepEqual(readdirSync(folder).sort(), ['a.md', 'linked', 'other.lab-cli-tmp']);
+  assert.deepEqual(readdirSync(outside), ['b.md.lab-cli-tmp']);
 });
 
 test('works where hard links are not supported, and still never replaces a file', (t) => {

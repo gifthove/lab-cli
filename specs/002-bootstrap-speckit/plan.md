@@ -26,7 +26,7 @@ for why it does not run Spec Kit's own setup command.
 
 **Constraints**: Never replace an existing file; never write outside the project folder; no new hosts
 
-**Scale/Scope**: 30 bundled files; 100 to 150 new lines of code
+**Scale/Scope**: 30 bundled files; about 240 new lines of code
 
 ## Constitution Check
 
@@ -34,7 +34,7 @@ for why it does not run Spec Kit's own setup command.
 |---|---|---|
 | I. Security First | Pass: no secrets involved | Pass: links that lead outside the project are refused |
 | II. Fail Closed | Pass | Pass: blocked paths stop `create` before any change; a failed write stops it with a fix |
-| III. Idempotent | Pass | Pass: only missing files are added, and a partly written file is removed |
+| III. Idempotent | Pass | Pass: only missing files are added, and a killed run leaves nothing that a rerun cannot finish or remove |
 | IV. No Runtime Dependencies | Pass: nothing to install | Pass |
 | V. Testable Without Real Tools | Pass: no new external command | Pass |
 | VI. Windows, macOS and Linux | Pass | Pass: line endings, separators and script permissions are handled and tested |
