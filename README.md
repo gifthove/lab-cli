@@ -63,6 +63,10 @@ it added. You decide whether to commit them.
 - If the project uses another version of Spec Kit, `create` leaves it alone and says so.
 - To skip Spec Kit, add `--no-speckit`. The choice is not remembered, so add it each time.
 - It works only when the agent is `claude`.
+- If you commit the files, add `*.sh text eol=lf` to the project's `.gitattributes`. Otherwise Git on
+  Windows can change the scripts so that they fail in the sandbox.
+- If you commit them from Windows, run `git add --chmod=+x .specify/scripts/bash/*.sh` first, so that they
+  can run for people on macOS and Linux. `create` warns about both problems.
 
 The files are a fixed copy of Spec Kit 1.5.1 in `speckit/files`. To move to another version, a maintainer
 runs this in an empty folder, with [uv](https://docs.astral.sh/uv/) installed:

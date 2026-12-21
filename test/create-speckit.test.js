@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -10,6 +10,7 @@ import { balancedPolicy } from '../test-support/sbx-samples.js';
 
 const VERSION_FILE = '.specify/init-options.json';
 const TEMPLATE = '.specify/templates/plan-template.md';
+const SCRIPT = '.specify/scripts/bash/common.sh';
 const SKILL = '.claude/skills/speckit-plan/SKILL.md';
 const json = (value) => ({ stdout: JSON.stringify(value) });
 const sbx = (args, result) => ({ tool: 'sbx', args, result });
@@ -19,6 +20,8 @@ const checks = (git) => [
   sbx(['policy', 'ls', '--json', '--no-input'], json(balancedPolicy)),
   sbx(['secret', 'ls', '--service', 'anthropic', '-q', '--no-input']),
 ];
+
+const list = (...sandboxes) => sbx(['ls', '--json', '--no-input'], json(sandboxes));
 
 function setUp(t) {
   const root = realpathSync.native(mkdtempSync(join(tmpdir(), 'lab-cli-')));
@@ -33,7 +36,7 @@ function setUp(t) {
     const fake = createFakeRunner(
       script ?? [
         ...checks(),
-        sbx(['ls', '--json', '--no-input'], json([])),
+        list(),
         sbx(['create', '--no-input', '--name', 'demo', 'claude', ...folders]),
         sbx(['policy', 'ls', 'demo', '--json', '--no-input'], json({ rules: [] })),
         sbx(['policy', 'allow', 'network', '--sandbox', 'demo', 'a.example.com', '--no-input']),
@@ -149,7 +152,14 @@ test('stops before any change when a link leads outside the project', async (t) 
   const { root, app, create } = setUp(t);
   mkdirSync(join(root, 'outside'));
   symlinkSync(join(root, 'outside'), join(app, '.claude'), 'junction');
-  assertStopped(await create({ script: checks() }), 1, /Nothing was changed[^]*\.claude\/skills[^]*--no-speckit/);
+  const mention = /Nothing was changed[^]*\.claude\/skills[^]*--no-speckit/;
+  const absent = await create({ script: [...checks(), list()] });
+  assertStopped(absent, 1, mention);
+  assert.doesNotMatch(absent.err, /Sandbox demo exists/);
+  const existing = list({ name: 'demo', agent: 'claude', workspaces: [app] });
+  const present = await create({ script: [...checks(), existing] });
+  assertStopped(present, 1, mention);
+  assert.match(present.err, /^Sandbox demo exists/);
   assert.deepEqual(readdirSync(join(root, 'outside')), []);
   assert.equal(existsSync(join(app, '.specify')), false);
 });
@@ -163,6 +173,48 @@ test('--no-speckit adds nothing, and a later run adds Spec Kit', async (t) => {
   assert.deepEqual(readdirSync(app), []);
   await create();
   assert.ok(existsSync(join(app, SKILL)));
+});
+
+test('--no-speckit leaves an existing, incomplete setup as it was', async (t) => {
+  const { app, create } = setUp(t);
+  await create();
+  write(app, SKILL, 'mine');
+  rmSync(join(app, TEMPLATE));
+  const before = snapshot(app);
+  assert.equal((await create({ options: ['--no-speckit'] })).code, 0);
+  assert.deepEqual(snapshot(app), before);
+});
+
+test('warns about scripts that Windows line endings would stop, and leaves them alone', async (t) => {
+  const { app, create } = setUp(t);
+  assert.doesNotMatch((await create()).out, /WARN {2}.*line endings/);
+  write(app, SCRIPT, readFileSync(join(app, SCRIPT), 'utf8').replaceAll('\n', '\r\n'));
+  const before = snapshot(app);
+  const { code, out } = await create();
+  assert.equal(code, 0);
+  assert.match(out, new RegExp(`^WARN {2}.*Windows line endings.*: ${SCRIPT}\n {6}Fix: .*gitattributes.*$`, 'm'));
+  assert.deepEqual(snapshot(app), before);
+});
+
+const windows = process.platform === 'win32' && 'Windows has no execute permission';
+test('warns about scripts without permission to run, and leaves them alone', { skip: windows }, async (t) => {
+  const { app, create } = setUp(t);
+  await create();
+  assert.doesNotMatch((await create()).out, /permission to run/);
+  chmodSync(join(app, SCRIPT), 0o644);
+  const { code, out } = await create();
+  assert.equal(code, 0);
+  assert.match(out, new RegExp(`^WARN {2}.*permission to run: ${SCRIPT}\n {6}Fix: .*chmod \\+x.*$`, 'm'));
+  assert.equal(statSync(join(app, SCRIPT)).mode & 0o111, 0);
+});
+
+test('a later run removes what a killed run left behind', async (t) => {
+  const { app, create } = setUp(t);
+  await create();
+  const before = snapshot(app);
+  write(app, `${TEMPLATE}.lab-cli-tmp`, 'par');
+  assert.equal((await create()).code, 0);
+  assert.deepEqual(snapshot(app), before);
 });
 
 test('an unsupported agent stops before the checks', async (t) => {
