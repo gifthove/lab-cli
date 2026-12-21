@@ -1,0 +1,4 @@
+{
+  "allowedHosts": ["api.anthropic.com", "claude.ai"],
+  "agent": "claude"
+}

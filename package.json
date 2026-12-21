@@ -1,0 +1,16 @@
+{
+  "name": "lab-cli",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Sets up a governed Claude Code sandbox",
+  "type": "module",
+  "bin": {
+    "lab": "bin/lab.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "test": "node --test"
+  }
+}
