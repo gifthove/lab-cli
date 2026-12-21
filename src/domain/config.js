@@ -1,4 +1,5 @@
 import { BAD_INPUT, failure } from './failure.js';
+import { isManagedHost } from './git-protection.js';
 
 const AGENT = /^[a-z][a-z0-9-]*$/;
 const SANDBOX_NAME = /^[a-z0-9][a-z0-9-]{0,62}$/;
@@ -67,6 +68,12 @@ function validateHost(host) {
     throw invalid(
       `allowedHosts contains an invalid host: ${JSON.stringify(host)}`,
       'use a host name such as claude.ai, *.example.com or example.com:8443, without https:// or a path',
+    );
+  }
+  if (isManagedHost(name)) {
+    throw invalid(
+      `allowedHosts contains ${name}, but lab-cli sets access to GitHub and SSH itself`,
+      `remove ${name}. Every sandbox can already read from GitHub over HTTPS`,
     );
   }
   return name;

@@ -14,7 +14,7 @@ async function lab(args, options = {}) {
   const output = { out: '', err: '' };
   const reached = [];
   const record = (name) => async (context) => {
-    reached.push({ name, args: context.args, settings: context.settings, specKit: context.specKit });
+    reached.push({ name, args: context.args, settings: context.settings, specKit: context.specKit, context: context.context });
     return options.result ?? 0;
   };
   const code = await main(args, {
@@ -31,11 +31,13 @@ async function lab(args, options = {}) {
 
 test('wrong usage exits 2 with usage and a fix, and reaches no command', async () => {
   const cases = [[], ['delete'], ['toString'], ['doctor', 'extra'], ['create'], ['create', 'demo'], ['run'], ['run', 'a', 'b'],
-    ['create', 'demo', '--no-speckit'], ['run', 'demo', '--no-speckit'], ['doctor', '--no-speckit']];
+    ['create', 'demo', '--no-speckit'], ['run', 'demo', '--no-speckit'], ['doctor', '--no-speckit'],
+    ['create', 'demo', 'one', '--read'], ['create', 'demo', 'one', '--read', '--no-speckit'], ['create', 'demo', 'one', '--read', '--read', 'a'],
+    ['create', 'demo', '--read', 'a'], ['run', 'demo', '--read', 'a'], ['doctor', '--read', 'a']];
   for (const args of cases) {
     const result = await lab(args);
     assert.equal(result.code, 2, args.join(' '));
-    assert.match(result.err, /lab create <name> <folder> \[more folders\] \[--no-speckit\]/);
+    assert.match(result.err, /lab create <name> <folder> \[more folders\] \[--read <folder>\]\.\.\. \[--no-speckit\]/);
     assert.match(result.err, /^Fix: .+$/m);
     assert.deepEqual(result.reached, []);
   }
@@ -122,5 +124,19 @@ test('only create needs the home folder, and it stops with a fix when there is n
     fake.verify();
     assert.equal(code, expected, err);
     if (expected === 1) assert.match(err, /home folder\nFix: set HOME.+\n$/);
+  }
+});
+
+test('create accepts context folders wherever the option appears', async () => {
+  const cases = [
+    [['demo', 'one', '--read', 'a'], ['a']],
+    [['--read', 'a', 'demo', '--read', 'b c', 'one', '--no-speckit'], ['a', 'b c']],
+    [['demo', 'one'], []],
+  ];
+  for (const [args, expected] of cases) {
+    const result = await lab(['create', ...args]);
+    assert.equal(result.code, 0, result.err);
+    assert.deepEqual(result.reached[0].args, ['demo', 'one']);
+    assert.deepEqual(result.reached[0].context, expected);
   }
 });

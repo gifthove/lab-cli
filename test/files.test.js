@@ -158,3 +158,66 @@ test('does not read a .labignore that is a link or a folder', (t) => {
   linkFolder(temporaryFolder(t), join(folder, '.labignore'));
   assert.deepEqual(scanFolder(folder).unreadable, ['.labignore']);
 });
+
+const repositoriesIn = (folder) =>
+  scanFolder(folder).repositories.map(({ kind, path, data }) => [kind, path, data]).sort((a, b) => a[1].localeCompare(b[1]));
+
+test('finds the repository at the top and a submodule that points into it', (t) => {
+  const folder = resolveFolder(temporaryFolder(t));
+  addFiles(folder, {
+    '.git/HEAD': '',
+    '.git/modules/lib/HEAD': '',
+    '.git/modules/lib/objects/x': '',
+    '.git/modules/lib/refs/x': '',
+    'lib/.git': 'gitdir: ../.git/modules/lib\n',
+  });
+  assert.deepEqual(repositoriesIn(folder), [
+    ['folder', '.git', join(folder, '.git')],
+    ['pointer', 'lib/.git', join(folder, '.git', 'modules', 'lib')],
+  ]);
+});
+
+test('finds nested, linked and bare repositories, in any letter case', (t) => {
+  const main = resolveFolder(temporaryFolder(t));
+  addFiles(main, { '.git/worktrees/tree/HEAD': '' });
+  const folder = resolveFolder(temporaryFolder(t));
+  addFiles(folder, {
+    '.git': `gitdir: ${join(main, '.git', 'worktrees', 'tree')}`,
+    'broken/.git': 'gitdir: ../missing',
+    'odd/.git': 'text',
+    'nested/.GIT/config': '',
+    'store/HEAD': '',
+    'store/objects/x': '',
+    'store/refs/x': '',
+    'not-a-store/HEAD': '',
+  });
+  mkdirSync(join(folder, 'linked'));
+  linkFolder(join(main, '.git'), join(folder, 'linked', '.git'));
+  assert.deepEqual(repositoriesIn(folder), [
+    ['pointer', '.git', join(main, '.git', 'worktrees', 'tree')],
+    ['pointer', 'broken/.git', null],
+    ['link', 'linked/.git', null],
+    ['folder', 'nested/.GIT', join(folder, 'nested', '.GIT')],
+    ['pointer', 'odd/.git', null],
+    ['bare', 'store', join(folder, 'store')],
+  ]);
+});
+
+test('a pointer that leads through a link gives the real folder', (t) => {
+  const outside = resolveFolder(temporaryFolder(t));
+  const folder = resolveFolder(temporaryFolder(t));
+  addFiles(folder, { '.git/HEAD': '', 'lib/.git': 'gitdir: ../way-out' });
+  linkFolder(outside, join(folder, 'way-out'));
+  assert.deepEqual(repositoriesIn(folder)[1], ['pointer', 'lib/.git', outside]);
+});
+
+// Windows removes ".." before it follows links, and so does Git there.
+const lexical = process.platform === 'win32' && 'Windows does not follow links before ".."';
+test('a pointer cannot use a link and ".." to look like a submodule', { skip: lexical }, (t) => {
+  const outside = resolveFolder(temporaryFolder(t));
+  addFiles(outside, { 'sub/x': '', '.git/modules/lib/HEAD': '' });
+  const folder = resolveFolder(temporaryFolder(t));
+  addFiles(folder, { '.git/modules/lib/HEAD': '', 'lib/.git': 'gitdir: ../way/../.git/modules/lib' });
+  linkFolder(join(outside, 'sub'), join(folder, 'way'));
+  assert.deepEqual(repositoriesIn(folder)[1], ['pointer', 'lib/.git', join(outside, '.git', 'modules', 'lib')]);
+});
