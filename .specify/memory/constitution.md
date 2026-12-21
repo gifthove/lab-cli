@@ -1,14 +1,3 @@
-<!--
-Sync Impact Report (temporary: remove before committing)
-- Version change: unversioned template → 1.0.0
-- Modified principles: none (initial adoption)
-- Added principles: I. Security First; II. Fail Closed; III. Idempotent; IV. No Runtime Dependencies;
-  V. Testable Without Real Tools; VI. Windows and macOS; VII. Small and Readable
-- Added sections: Scope and Constraints; Development Workflow; Governance
-- Removed sections: none
-- Follow-up TODOs: none
--->
-
 # lab-cli Constitution
 
 lab-cli is a command-line tool that sets up a governed Claude Code sandbox for an engineer.
@@ -59,14 +48,14 @@ Rationale: locked-down environments often block package registries and new insta
 
 Rationale: a single runner lets every behavior, including rare failures, be tested on any machine.
 
-### VI. Windows and macOS
+### VI. Windows, macOS and Linux
 
-- Every command MUST work on both Windows and macOS.
+- Every command MUST work on Windows, macOS and Linux.
 - Platform differences in paths, line endings, shells and executable names MUST be handled
   explicitly and covered by tests.
-- A change that works on only one of the two platforms MUST NOT be released.
+- A change that does not work on all three platforms MUST NOT be released.
 
-Rationale: engineers use both, and governance must not depend on which laptop they have.
+Rationale: engineers use all three, and governance must not depend on which machine they have.
 
 ### VII. Small and Readable
 
@@ -87,7 +76,7 @@ Rationale: people trust and maintain a security tool more readily when they can 
 
 - Every implementation plan MUST include a check against each principle before design begins.
 - Every behavior change MUST include automated tests that use the fake runner.
-- Tests MUST pass on Windows and macOS before a release.
+- Tests MUST pass on Windows, macOS and Linux before a release.
 - Reviewers MUST reject a change that violates a principle. The remedy is to change the work or to
   amend this constitution first.
 
@@ -102,4 +91,4 @@ Rationale: people trust and maintain a security tool more readily when they can 
 - **Compliance review**: Every change review MUST confirm compliance with all seven principles.
   Each release MUST include a check that the tool still meets Principle VII.
 
-**Version**: 1.0.0 | **Ratified**: 2026-12-21 | **Last Amended**: 2026-12-21
+**Version**: 1.1.0 | **Ratified**: 2026-12-21 | **Last Amended**: 2026-12-21
