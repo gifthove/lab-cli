@@ -29,9 +29,9 @@ test('stops when the settings file is missing', (t) => {
 
 test('stops when the settings file is malformed, without showing its contents', (t) => {
   const file = join(temporaryFolder(t), 'lab.config.json');
-  writeFileSync(file, '{ "agent": private-text }');
+  writeFileSync(file, '{ "agent": fake-secret }');
   assert.throws(() => loadSettingsFile(file), (error) => {
-    assert.ok(!`${error.message}${error.fix}`.includes('private'));
+    assert.ok(!`${error.message}${error.fix}`.includes('fake-secret'));
     return isConfigFailure(/not valid JSON/)(error);
   });
 });

@@ -105,9 +105,9 @@ test('refuses a missing folder', async (t) => {
 
 test('names an unlisted credential file without showing its contents', async (t) => {
   const { folder, create } = setUp(t);
-  const result = await create([folder('app', { 'config/.env': 'TOKEN=private' })], checks());
+  const result = await create([folder('app', { 'config/.env': 'TOKEN=fake-secret' })], checks());
   assertRefused(result, /config\/\.env/);
-  assert.doesNotMatch(result.out + result.err, /private/);
+  assert.doesNotMatch(result.out + result.err, /fake-secret/);
 });
 
 test('accepts credential files that are listed', async (t) => {
@@ -166,9 +166,9 @@ test('mounts a folder once even if it is given twice', async (t) => {
 test('stops when sbx cannot create the sandbox', async (t) => {
   const { folder, create } = setUp(t);
   const app = folder('app');
-  const result = await create([app], [...checks(), list(), make([app], { code: 1, stderr: 'private' })]);
+  const result = await create([app], [...checks(), list(), make([app], { code: 1, stderr: 'fake-secret' })]);
   assertRefused(result, /Could not create/);
-  assert.doesNotMatch(result.out + result.err, /private/);
+  assert.doesNotMatch(result.out + result.err, /fake-secret/);
 });
 
 test('a failed rule says the sandbox exists, and a rerun finishes the setup', async (t) => {
