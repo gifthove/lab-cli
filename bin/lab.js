@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import * as COMMANDS from '../src/application/commands.js';
 import { resolveSettings, validateSandboxName } from '../src/domain/config.js';
 import { BAD_INPUT, FAILED, failure } from '../src/domain/failure.js';
-import { loadSettingsFile, resolveFolder, scanFolder } from '../src/infrastructure/files.js';
+import { holdsHome, loadSettingsFile, resolveFolder, resolveHome, scanFolder } from '../src/infrastructure/files.js';
 import { createRunner } from '../src/infrastructure/runner.js';
 import { createSandboxes, inspectMachine } from '../src/infrastructure/sbx.js';
 
@@ -18,11 +18,12 @@ const CONFIG_PATH = fileURLToPath(new URL('../lab.config.json', import.meta.url)
 
 // Runs one command and returns the exit code. Tests replace the second argument.
 export async function main(argv, overrides = {}) {
-  const { commands, configPath, env, home, run, print, printError } = {
+  const { commands, configPath, env, files, getHome, run, print, printError } = {
     commands: COMMANDS,
     configPath: CONFIG_PATH,
     env: process.env,
-    home: homedir(),
+    files: {},
+    getHome: homedir,
     run: createRunner(),
     print: console.log,
     printError: console.error,
@@ -36,9 +37,8 @@ export async function main(argv, overrides = {}) {
       args,
       settings,
       print,
-      home: resolveFolder(home) ?? home,
       platform: process.platform,
-      files: { resolveFolder, scanFolder },
+      files: { resolveFolder, scanFolder, holdsHome, resolveHome: () => resolveHome(getHome), ...files },
       sandboxes: createSandboxes(run),
       inspectMachine: async () => ({ ...(await inspectMachine(run)), nodeVersion: process.versions.node }),
     });

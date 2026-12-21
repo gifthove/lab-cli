@@ -1,5 +1,5 @@
 import { lstatSync, readdirSync, readFileSync, realpathSync, statSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, isAbsolute, join } from 'node:path';
 import { BAD_INPUT, failure } from '../domain/failure.js';
 import { isCredentialName } from '../domain/folder-safety.js';
 
@@ -27,6 +27,38 @@ export function resolveFolder(path) {
   } catch {
     return null;
   }
+}
+
+// Returns the real home folder. `getHome` is os.homedir, which can fail.
+export function resolveHome(getHome) {
+  let home = null;
+  try {
+    const path = getHome();
+    if (isAbsolute(path)) home = resolveFolder(path);
+  } catch {
+    // Handled below, like a home folder that does not exist.
+  }
+  if (home === null) {
+    throw failure('Could not find your home folder', 'set HOME (USERPROFILE on Windows) to your home folder, then rerun this command');
+  }
+  return home;
+}
+
+// True if `folder` is the home folder or one of its parents, even when its path looks different,
+// as with a network path or a second mount.
+export function holdsHome(folder, home, identify = fileIdentity) {
+  const identity = identify(folder);
+  if (identity === null) return false;
+  for (let path = home; ; path = dirname(path)) {
+    if (identify(path) === identity) return true;
+    if (path === dirname(path)) return false;
+  }
+}
+
+// Two paths with the same identity lead to the same folder. Some file systems do not provide one.
+function fileIdentity(path) {
+  const { dev, ino } = statSync(path, { bigint: true });
+  return ino === 0n ? null : `${dev}:${ino}`;
 }
 
 // Searches every subfolder for credential-looking names. Links are reported by name, never followed.

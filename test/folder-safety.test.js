@@ -35,7 +35,10 @@ test('refuses drive and file system roots', () => {
   assert.deepEqual(kinds('\\\\server\\share', windows), ['root']);
   assert.deepEqual(kinds('\\\\server\\share\\app', windows), []);
   assert.deepEqual(kinds('/', mac), ['root']);
-  assert.deepEqual(kinds('/Volumes/USB', mac), ['root']);
+  for (const path of ['/Volumes', '/Volumes/USB', '/System', '/System/Volumes', '/System/Volumes/Data']) {
+    assert.deepEqual(kinds(path, mac), ['root'], path);
+  }
+  assert.deepEqual(kinds('/Volumes/USB/app', mac), []);
   assert.deepEqual(kinds('/', linux), ['root']);
 });
 

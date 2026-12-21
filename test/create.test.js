@@ -39,16 +39,17 @@ function setUp(t) {
     }
     return path;
   };
-  const create = async (folders, script) => {
+  const create = async (folders, script, overrides = {}) => {
     const fake = createFakeRunner(script);
     const output = { out: '', err: '' };
     const code = await main(['create', 'demo', ...folders], {
       run: fake.run,
       env: {},
       configPath,
-      home: folder.home,
+      getHome: () => folder.home,
       print: (line) => (output.out += `${line}\n`),
       printError: (line) => (output.err += `${line}\n`),
+      ...overrides,
     });
     fake.verify(); // no call beyond the script was made
     return { code, calls: fake.calls, ...output };
@@ -86,6 +87,15 @@ test('refuses the home folder, its parent and a drive root', async (t) => {
   assertRefused(await create([folder.home], checks()), /home folder/);
   assertRefused(await create([root], checks()), /home folder/);
   assertRefused(await create([parse(root).root], checks()), /root/);
+});
+
+test('refuses the home folder when it is reached by another path', async (t) => {
+  const { folder, create } = setUp(t);
+  const alias = folder('alias', { '.env': '' });
+  const files = { holdsHome: (path, home) => path === alias && home === folder.home };
+  const result = await create([alias], checks(), { files });
+  assertRefused(result, /home folder/);
+  assert.doesNotMatch(result.err, /\.env/, 'the home folder must not be scanned');
 });
 
 test('refuses a missing folder', async (t) => {
@@ -134,6 +144,16 @@ test('stops when the sandbox exists with other folders or another agent', async 
   const app = folder('app');
   assertRefused(await create([app], [...checks(), list(demo(['/elsewhere']))]), /elsewhere/);
   assertRefused(await create([app], [...checks(), list(demo([app], 'other'))]), /other/);
+});
+
+test('names reported by sbx cannot control the terminal', async (t) => {
+  const { folder, create } = setUp(t);
+  const app = folder('app');
+  const badFolder = await create([app], [...checks(), list(demo(['/else\u001b[2Jwhere\n']))]);
+  assertRefused(badFolder, /\/else\?\[2Jwhere\?/);
+  const badAgent = await create([app], [...checks(), list(demo([app], 'x\u001b[2J\n'))]);
+  assertRefused(badAgent, /x\?\[2J\?/);
+  assert.doesNotMatch(badFolder.err + badAgent.err, /\u001b/);
 });
 
 test('mounts a folder once even if it is given twice', async (t) => {

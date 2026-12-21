@@ -53,6 +53,14 @@ test('stops when the sandbox was made for another agent', async () => {
   assert.match(err, /another agent: other/);
 });
 
+test('an agent name reported by sbx cannot control the terminal', async () => {
+  const other = JSON.stringify([{ ...sandboxes[0], agent: 'x\u001b[2J\n' }]);
+  const { err } = await run('demo', [list({ stdout: other })]);
+  assert.match(err, /x\?\[2J\?/);
+  assert.doesNotMatch(err, /\u001b/);
+  assert.equal(err.trimEnd().split('\n').length, 2);
+});
+
 test('a session that ends abnormally exits 1 with a fix', async () => {
   const { code, err } = await run('demo', [list(), start({ code: null })]);
   assert.equal(code, 1);

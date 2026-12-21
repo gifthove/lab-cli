@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, readdirSync, realpathSync, rmSync, symlinkSync,
 import { tmpdir } from 'node:os';
 import { dirname, join, relative } from 'node:path';
 import { test } from 'node:test';
-import { loadSettingsFile, resolveFolder, scanFolder } from '../src/infrastructure/files.js';
+import { holdsHome, loadSettingsFile, resolveFolder, resolveHome, scanFolder } from '../src/infrastructure/files.js';
 
 function temporaryFolder(t) {
   const folder = mkdtempSync(join(tmpdir(), 'lab-cli-'));
@@ -62,6 +62,46 @@ test('returns null for something that is missing or not a folder', (t) => {
   addFiles(folder, { 'file.txt': '' });
   assert.equal(resolveFolder(join(folder, 'missing')), null);
   assert.equal(resolveFolder(join(folder, 'file.txt')), null);
+});
+
+test('knows the home folder and its parents by identity', (t) => {
+  const root = resolveFolder(temporaryFolder(t));
+  const home = join(root, 'users', 'sam');
+  mkdirSync(join(home, 'dev'), { recursive: true });
+  mkdirSync(join(root, 'users', 'other'));
+  assert.equal(holdsHome(home, home), true);
+  assert.equal(holdsHome(join(root, 'users'), home), true);
+  assert.equal(holdsHome(join(home, 'dev'), home), false);
+  assert.equal(holdsHome(join(root, 'users', 'other'), home), false);
+});
+
+test('knows the home folder when it is reached by another path', () => {
+  const home = join('/', 'users', 'sam');
+  const alias = join('/', 'elsewhere', 'sam');
+  // Stands in for a network path or second mount that leads to the same folder.
+  const identify = (path) => (path === alias ? home : path);
+  assert.equal(holdsHome(alias, home, identify), true);
+  assert.equal(holdsHome(join('/', 'elsewhere', 'app'), home, identify), false);
+});
+
+test('does not treat folders without an identity as the same', () => {
+  assert.equal(holdsHome(join('/', 'a'), join('/', 'b'), () => null), false);
+});
+
+test('resolves the home folder, or stops with a fix', (t) => {
+  const folder = temporaryFolder(t);
+  assert.equal(resolveHome(() => folder), realpathSync.native(folder));
+  const unusable = [
+    () => {
+      throw new Error('no home');
+    },
+    () => '',
+    () => '.',
+    () => join(folder, 'missing'),
+  ];
+  for (const getHome of unusable) {
+    assert.throws(() => resolveHome(getHome), (error) => error.exitCode === 1 && /^set HOME[^\n]+$/.test(error.fix));
+  }
 });
 
 test('finds credential files in nested, hidden and dependency folders', (t) => {

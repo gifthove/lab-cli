@@ -16,6 +16,7 @@ async function lab(t, command, { file, env = {}, expectHosts = [], agent = 'clau
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const app = join(root, 'app');
   mkdirSync(app);
+  mkdirSync(join(root, 'home'));
   const configPath = join(root, 'lab.config.json');
   if (file) writeFileSync(configPath, JSON.stringify(file));
 
@@ -36,7 +37,7 @@ async function lab(t, command, { file, env = {}, expectHosts = [], agent = 'clau
   const lines = [];
   const print = (line) => lines.push(line);
   const args = command === 'create' ? ['create', 'demo', app] : ['run', 'demo'];
-  const code = await main(args, { run: fake.run, configPath, env, home: join(root, 'home'), print, printError: print });
+  const code = await main(args, { run: fake.run, configPath, env, getHome: () => join(root, 'home'), print, printError: print });
   fake.verify();
   return { code, notes: lines.filter((line) => line.startsWith('NOTE')), text: lines.join('\n') };
 }

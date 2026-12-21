@@ -30,8 +30,8 @@ The overall outcome passes only if every result is OK.
 | Kind | Condition |
 |---|---|
 | `not-a-folder` | Missing, or not a folder |
-| `home` | Is the home folder, or contains it |
-| `root` | Is a drive, network share or file system root, or a macOS volume |
+| `home` | Is the home folder, or contains it, by path or by file system identity |
+| `root` | Is a drive, network share or file system root, or a macOS volume or a folder that holds them |
 | `unsupported-path` | Contains `:` other than a Windows drive prefix |
 | `unreadable` | Any part could not be scanned |
 | `credential-file` | Matches a credential name and is not listed in `.labignore` |

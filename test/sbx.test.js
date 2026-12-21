@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createSandboxes, inspectMachine } from '../src/infrastructure/sbx.js';
 import { createFakeRunner } from '../test-support/fake-runner.js';
-import { addedRule, balancedPolicy, denyByDefault, lockedDownPolicy, networkRule, sandboxes } from '../test-support/sbx-samples.js';
+import { addedRule, balancedPolicy, denyByDefault, fallbackOnlyPolicy, networkRule, sandboxes } from '../test-support/sbx-samples.js';
 
 const LIST = ['ls', '--json', '--no-input'];
 const POLICY = ['policy', 'ls', '--json', '--no-input'];
@@ -56,17 +56,35 @@ test('is not signed in when sbx fails or its output is not a list', async () => 
   assert.equal((await inspect({ list: { stdout: '[]' } })).signedIn, true);
 });
 
-test('recognizes the network presets', async () => {
+test('recognizes Balanced by the rules it adds', async () => {
   assert.equal(await presetFor(balancedPolicy.rules), 'balanced');
-  assert.equal(await presetFor(lockedDownPolicy.rules), 'locked-down');
-  for (const resource of ['**', '*', '**:443']) {
-    assert.equal(await presetFor([networkRule({ resources: [resource] }), denyByDefault]), 'open', resource);
+  // Wildcards in the real Balanced rules.
+  const resources = [
+    '**.openai.com:443', '**.gcr.io:443', '**.pki.goog:80', '**.gvt1.com:443', 'crl*.digicert.com:80',
+    '*.one.digicert.co.jp:80', '**.data.mcr.microsoft.com:443', 'dhi.io:80',
+  ];
+  assert.equal(await presetFor([networkRule({ resources }), denyByDefault]), 'balanced');
+});
+
+test('treats any machine-wide rule that is effectively open as Open', async () => {
+  const wide = ['**', '*', '**:443', '**:*', '*.*', '**.*', '**.com', '*.com:443', 'example.*', '0.0.0.0/0', '0.0.0.0/1', '0.0.0.0/0:443', '::/0'];
+  for (const resource of wide) {
+    const rule = networkRule({ resources: ['a.example.com', resource], provenance: { created_via: 'added' } });
+    assert.equal(await presetFor([...balancedPolicy.rules, rule]), 'open', resource);
   }
+  const narrow = networkRule({ resources: ['10.0.0.0/8', '192.168.1.1/32', '*.example.com', '2001:db8::/32'] });
+  assert.equal(await presetFor([...balancedPolicy.rules, narrow]), 'balanced');
+});
+
+test('the preset is unknown when nothing shows that one was chosen', async () => {
+  assert.equal(await presetFor(fallbackOnlyPolicy.rules), null);
+  const added = networkRule({ provenance: { created_via: 'added' } });
+  assert.equal(await presetFor([added, denyByDefault]), null);
 });
 
 test('rules for one sandbox do not decide the preset', async () => {
   const wide = networkRule({ resources: ['**'], applies_to: 'sandbox:demo', scope: 'sandbox:demo' });
-  assert.equal(await presetFor([wide, denyByDefault]), 'locked-down');
+  assert.equal(await presetFor([...balancedPolicy.rules, wide]), 'balanced');
 });
 
 test('the preset is unknown without an active deny-by-default rule or readable output', async () => {

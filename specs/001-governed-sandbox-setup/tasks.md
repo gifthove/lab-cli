@@ -215,3 +215,16 @@ Task: T023 create tests in test/create.test.js
 2. Add US3 to complete the daily workflow.
 3. Add US4 for environment overrides. The configuration file already works from Foundational.
 4. Finish Polish before the first release.
+
+## Phase 8: Convergence
+
+- [X] T042 CRITICAL: Make `readPreset` in `src/infrastructure/sbx.js` return unknown, so that `doctor` prints FAIL, when sbx's implicit fallback deny is the only sign of a preset; return Locked Down only on evidence recorded from a real sbx in T004, and cover both cases in `test/sbx.test.js` and `test/doctor.test.js` per FR-026 and Constitution II (contradicts)
+- [X] T043 Make `readPreset` in `src/infrastructure/sbx.js` treat every machine-wide allow that is effectively open as Open, including `0.0.0.0/0`, `::/0`, `**:*`, `*.*` and whole top-level domains such as `**.com`, without failing the real Balanced rules recorded in T004, and cover these in `test/sbx.test.js` per FR-026 (partial)
+- [X] T044 Remove control characters from the agent and folder names that conflict messages in `src/application/commands.js` take from sbx, test this in `test/create.test.js` and `test/run.test.js`, and describe these two values as the exception to the "never printed" rule in `specs/001-governed-sandbox-setup/contracts/cli.md` per plan: contracts/cli.md output rules (contradicts)
+
+## Phase 9: Convergence
+
+- [ ] T045 Make `readPreset` in `src/infrastructure/sbx.js` return Locked Down, so that `doctor` prints OK, using the difference between real Locked Down and no-preset output recorded in T004; add both samples to `test-support/sbx-samples.js`, test them in `test/sbx.test.js`, and remove the related limit from `src/domain/checks.js` and `README.md` (blocked by T004) per FR-026 (contradicts)
+- [ ] T046 Confirm from the signed-out output recorded in T004 that `inspectMachine` in `src/infrastructure/sbx.js` reports a signed-out user, correct the check if `sbx ls` still succeeds, and test the real output in `test/sbx.test.js` and `test/doctor.test.js` (blocked by T004) per FR-001 and US1/AC3 (partial)
+- [X] T047 Refuse the home folder, and any folder that contains it, when reached by another path such as `\\localhost\C$\Users\sam` or `/System/Volumes/Data/Users/sam`, by comparing file system identity in `src/infrastructure/files.js` as well as path text, with tests in `test/files.test.js` and `test/create.test.js` per FR-010 and SC-002 (partial)
+- [X] T048 Look up the home folder inside the error handling of `main` in `bin/lab.js`, stop with exit code 1 and a one-line fix when `create` cannot determine it, and test this in `test/lab.test.js` per FR-025 (partial)

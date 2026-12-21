@@ -57,6 +57,7 @@ Listed files are visible inside the sandbox.
 
 - `run` does not repeat the checks, so it misses credential files added after `create`.
 - The agent can edit `.labignore`, so review changes to it.
+- `doctor` cannot confirm the Locked Down network preset yet, so it prints FAIL there.
 - Under the Balanced network preset, sandboxes can also reach the hosts on Docker's own list.
 - Removing a host from the settings does not remove it from existing sandboxes.
 

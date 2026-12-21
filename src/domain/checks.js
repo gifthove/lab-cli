@@ -1,6 +1,9 @@
 const MINIMUM_NODE = 20;
 const SAFE_PRESETS = ['balanced', 'locked-down'];
 const SBX_FIX = 'install Docker Sandboxes (sbx) from https://docs.docker.com/ai/sandboxes/';
+const OPEN_FIX = 'choose the Balanced network preset in sbx, and remove machine-wide rules that allow almost any host';
+const UNKNOWN_PRESET_FIX =
+  'if no network preset is chosen in sbx, choose Balanced; if you use Locked Down, tell your platform team that lab-cli cannot confirm Locked Down yet';
 
 // Turns what was found on the machine into results. A fact that is unknown is null and fails.
 //   sbxInstalled, gitInstalled, signedIn, anthropicKeyStored: true, false or null
@@ -17,7 +20,7 @@ export function evaluateChecks(facts) {
     check(
       'network preset',
       SAFE_PRESETS.includes(facts.networkPreset),
-      sbxFix('choose the Balanced or Locked Down network preset in sbx'),
+      sbxFix(facts.networkPreset === 'open' ? OPEN_FIX : UNKNOWN_PRESET_FIX),
     ),
   ];
   if (typeof facts.anthropicKeyStored !== 'boolean') {

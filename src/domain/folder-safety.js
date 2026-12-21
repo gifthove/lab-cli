@@ -1,10 +1,11 @@
 import { posix, win32 } from 'node:path';
+import { printable } from './failure.js';
 
 // Problems are { kind, path }. Each kind has a reason and a fix.
 const KINDS = {
   'not-a-folder': ['is missing or is not a folder', 'check the folder path'],
   home: ['is your home folder or contains it', 'mount a project folder inside your home folder instead'],
-  root: ['is the root of a drive', 'mount a project folder instead of a whole drive'],
+  root: ['is the root of a drive, or holds one', 'mount a project folder instead of a whole drive'],
   'unsupported-path': ['contains ":", which sbx reads as an option', 'rename the folder without ":"'],
   unreadable: ['could not be checked', 'make it readable, or move it out of the folder'],
   'credential-file': [
@@ -17,8 +18,7 @@ const KINDS = {
 // Returns a line for each problem and one line with every fix that applies.
 export function describeProblems(problems) {
   return {
-    // File names can contain characters that control the terminal.
-    lines: problems.map(({ kind, path }) => `${path.replace(/\p{Cc}/gu, '?')} ${KINDS[kind][0]}`),
+    lines: problems.map(({ kind, path }) => `${printable(path)} ${KINDS[kind][0]}`),
     fix: [...new Set(problems.map(({ kind }) => KINDS[kind][1]))].join('; '),
   };
 }
@@ -63,7 +63,8 @@ export function isCredentialName(fileName) {
 function isRoot(path, platform) {
   // A network share root may come with or without its final backslash.
   if (platform === 'win32') return [path, `${path}\\`].includes(win32.parse(`${path}\\`).root);
-  return path === '/' || (platform === 'darwin' && /^\/Volumes\/[^/]+$/i.test(path));
+  // macOS keeps drives in /Volumes and /System/Volumes.
+  return path === '/' || (platform === 'darwin' && /^(\/System|(\/System)?\/Volumes(\/[^/]+)?)$/i.test(path));
 }
 
 // True if `inner` is `outer` or is somewhere inside it.

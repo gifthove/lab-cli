@@ -1,6 +1,6 @@
 import { evaluateChecks } from '../domain/checks.js';
 import { VARIABLES } from '../domain/config.js';
-import { failure } from '../domain/failure.js';
+import { failure, printable } from '../domain/failure.js';
 import { describeProblems, locationProblems, sameFolders, scanProblems } from '../domain/folder-safety.js';
 
 // Each command returns an exit code. Everything it needs from outside is passed in.
@@ -9,11 +9,12 @@ export async function doctor({ inspectMachine, print }) {
   return (await runChecks({ inspectMachine, print })) ? 0 : 1;
 }
 
-export async function create({ args, settings, print, inspectMachine, files, sandboxes, home, platform }) {
+export async function create({ args, settings, print, inspectMachine, files, sandboxes, platform }) {
   printOverrides(settings, ['allowedHosts', 'agent'], print);
   if (!(await runChecks({ inspectMachine, print }))) return 1;
 
   const [name, ...paths] = args;
+  const home = files.resolveHome();
   const wanted = { name, agent: settings.agent, folders: safeFolders(paths, { files, home, platform }) };
   const existing = await sandboxes.find(name);
   if (existing) {
@@ -63,6 +64,7 @@ function safeFolders(paths, { files, home, platform }) {
     if (folders.has(folder)) continue;
     folders.add(folder);
     const location = locationProblems(folder, { home, platform });
+    if (location.length === 0 && files.holdsHome(folder, home)) location.push({ kind: 'home', path: folder });
     problems.push(...location);
     // Scanning a whole drive or home folder would be slow and pointless.
     if (location.length > 0) continue;
@@ -79,7 +81,7 @@ function safeFolders(paths, { files, home, platform }) {
 function stopOnConflict(existing, wanted, platform) {
   if (!sameFolders(existing.folders, wanted.folders, platform)) {
     throw failure(
-      `Sandbox ${existing.name} already exists with other folders: ${existing.folders.join(', ')}`,
+      `Sandbox ${existing.name} already exists with other folders: ${printable(existing.folders.join(', '))}`,
       'use another sandbox name, or give exactly those folders',
     );
   }
@@ -88,7 +90,8 @@ function stopOnConflict(existing, wanted, platform) {
 
 function stopOnOtherAgent({ name, agent }, wantedAgent) {
   if (agent !== wantedAgent) {
-    throw failure(`Sandbox ${name} exists with another agent: ${agent}`, `use another sandbox, or set the agent to ${agent}`);
+    const actual = printable(agent);
+    throw failure(`Sandbox ${name} exists with another agent: ${actual}`, `use another sandbox, or set the agent to ${actual}`);
   }
 }
 

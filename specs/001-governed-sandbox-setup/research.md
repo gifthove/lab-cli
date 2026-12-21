@@ -83,9 +83,11 @@ not documented and need a real sbx.
 - **Decision**: `doctor` fails when the preset is Open, not chosen or unknown (FR-026). Balanced and
   Locked Down pass. lab-cli reports the preset and never changes it.
 - **Probe P4, partly answered**: sbx does not name the preset. lab-cli reads the machine-wide network
-  rules: an allow for every host means Open; otherwise an active deny for `**` means Balanced if other
-  allows exist, or Locked Down if none do. Anything else is unknown and fails. Only Balanced output has
-  been seen.
+  rules. An allow that is effectively open (`**`, `*.com`, `0.0.0.0/0` and similar) means Open. An
+  active deny for `**` plus allows marked `created_via: default` means Balanced. Anything else is
+  unknown and fails. Only Balanced output has been seen.
+- **Locked Down is not recognized yet**: the deny for `**` is sbx's own fallback, so it may look the same
+  with no preset chosen. Until real output shows a difference, `doctor` fails on Locked Down.
 - **Agent hosts**: sbx adds rules for the agent's own hosts to each sandbox, whatever the preset.
 - **Also**: sbx prompts for a preset if none is chosen, so `create` must run it with `--no-input`.
 

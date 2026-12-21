@@ -23,7 +23,8 @@ Once the agent has started, `run` returns the agent's own exit code.
 - Results and progress go to standard output. Failures outside the check list go to standard error.
 - Every failure includes one line starting with `Fix:`.
 - Output captured from sbx is never printed, because it could contain sensitive data. The failure
-  names the operation and tells the user what to run to see details.
+  names the operation and tells the user what to run to see details. The one exception is a conflict
+  with an existing sandbox, which shows its folders or agent with control characters replaced by `?`.
 - When `create` or `run` uses an overridden setting, it prints
   `NOTE  <setting> overridden by <variable>`.
 

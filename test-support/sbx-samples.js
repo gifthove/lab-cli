@@ -21,15 +21,18 @@ export function networkRule(changes) {
     resources: ['api.anthropic.com:443', '**.openai.com:443'],
     origin: 'local',
     status: 'active',
+    provenance: { created_via: 'default' },
     actions: ['net:connect:tcp'],
     ...changes,
   };
 }
 
+// sbx's own fallback. It does not show that a preset was chosen.
 export const denyByDefault = networkRule({
   id: 'default-deny-all',
   decision: 'deny',
   resources: ['**'],
+  provenance: undefined,
   actions: ['net:connect:tcp', 'net:connect:udp'],
 });
 
@@ -41,7 +44,9 @@ export const addedRule = networkRule({
   applies_to: 'sandbox:demo',
   resources: ['example.com'],
   origin: 'scoped',
+  provenance: { created_via: 'added' },
 });
 
 export const balancedPolicy = { rules: [networkRule(), allFiles, addedRule, denyByDefault] };
-export const lockedDownPolicy = { rules: [allFiles, addedRule, denyByDefault] };
+// Not recorded from a real sbx: what is left when no preset rule for the network exists.
+export const fallbackOnlyPolicy = { rules: [allFiles, addedRule, denyByDefault] };

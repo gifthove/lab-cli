@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { main } from '../bin/lab.js';
 import { createFakeRunner } from '../test-support/fake-runner.js';
-import { balancedPolicy, denyByDefault, networkRule, sandboxes } from '../test-support/sbx-samples.js';
+import { balancedPolicy, denyByDefault, fallbackOnlyPolicy, networkRule, sandboxes } from '../test-support/sbx-samples.js';
 
 // Runs the real command from start to finish, with only the runner replaced.
 async function doctor({ git = {}, list = {}, policy = {}, secrets = {} } = {}) {
@@ -54,6 +54,12 @@ test('the Open network preset fails', async () => {
   const { code, text } = await doctor({ policy: { stdout: JSON.stringify({ rules }) } });
   assert.equal(code, 1);
   assert.match(text, /^FAIL {2}network preset\n {6}Fix: .+$/m);
+});
+
+test('a machine with no sign of a chosen preset fails', async () => {
+  const { code, text } = await doctor({ policy: { stdout: JSON.stringify(fallbackOnlyPolicy) } });
+  assert.equal(code, 1);
+  assert.match(text, /^FAIL {2}network preset\n {6}Fix: .*cannot confirm Locked Down yet.*$/m);
 });
 
 test('a missing sbx fails every check that needs it', async () => {

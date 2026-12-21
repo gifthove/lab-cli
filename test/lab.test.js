@@ -6,6 +6,7 @@ import { test } from 'node:test';
 import { main } from '../bin/lab.js';
 import { failure } from '../src/domain/failure.js';
 import { createFakeRunner } from '../test-support/fake-runner.js';
+import { balancedPolicy } from '../test-support/sbx-samples.js';
 
 // Runs lab with fakes and returns its exit code, output and the commands it reached.
 async function lab(args, options = {}) {
@@ -92,4 +93,24 @@ test('an unexpected error exits 1 with a fix and hides its details', async () =>
   assert.equal(result.code, 1);
   assert.match(result.err, /^Fix: .+$/m);
   assert.doesNotMatch(result.err, /private/);
+});
+
+test('only create needs the home folder, and it stops with a fix when there is none', async () => {
+  const checks = [
+    { tool: 'git', args: ['--version'] },
+    { tool: 'sbx', args: ['ls', '--json', '--no-input'], result: { stdout: '[]' } },
+    { tool: 'sbx', args: ['policy', 'ls', '--json', '--no-input'], result: { stdout: JSON.stringify(balancedPolicy) } },
+    { tool: 'sbx', args: ['secret', 'ls', '--service', 'anthropic', '-q', '--no-input'] },
+  ];
+  const getHome = () => {
+    throw new Error('no home folder');
+  };
+  for (const [args, expected] of [[['doctor'], 0], [['create', 'demo', '.'], 1]]) {
+    const fake = createFakeRunner(checks);
+    let err = '';
+    const code = await main(args, { run: fake.run, env: {}, getHome, print() {}, printError: (line) => (err += `${line}\n`) });
+    fake.verify();
+    assert.equal(code, expected, err);
+    if (expected === 1) assert.match(err, /home folder\nFix: set HOME.+\n$/);
+  }
 });

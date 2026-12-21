@@ -105,24 +105,31 @@ function isTextList(value) {
   return Array.isArray(value) && value.every((item) => typeof item === 'string');
 }
 
-// sbx does not name the preset, so work it out from the machine-wide network rules.
+// sbx does not name the preset, so work it out from the machine-wide network rules. Locked Down looks
+// the same as having no preset, as far as we know, so it is reported as unknown.
 function readPreset(result) {
   const rules = readRules(result);
   if (!rules) return null;
 
   const machineWide = rules.filter((rule) => rule.resource_type === 'network' && rule.applies_to === 'all');
   const allows = machineWide.filter((rule) => rule.decision === 'allow');
-  if (allows.some(coversEveryHost)) return 'open';
+  if (allows.some((rule) => rule.resources.some(isEffectivelyOpen))) return 'open';
 
   const deniesByDefault = machineWide.some(
     (rule) => rule.decision === 'deny' && rule.status === 'active' && rule.resources.includes('**'),
   );
-  if (!deniesByDefault) return null;
-  return allows.length > 0 ? 'balanced' : 'locked-down';
+  // Rules that a person added do not show that a preset was chosen.
+  const addsPresetRules = allows.some((rule) => rule.status === 'active' && rule.provenance?.created_via === 'default');
+  return deniesByDefault && addsPresetRules ? 'balanced' : null;
 }
 
-function coversEveryHost(rule) {
-  return rule.resources.some((resource) => /^\*{1,2}(:\d+)?$/.test(resource));
+// True for address ranges such as 0.0.0.0/0, and for wildcards not followed by a full domain: *.com
+function isEffectivelyOpen(resource) {
+  if (/\/[0-7](:|$)/.test(resource)) return true;
+  if (!resource.includes('*')) return false;
+  const host = resource.replace(/:[^:]*$/, '');
+  const afterWildcard = host.slice(host.lastIndexOf('*') + 1).split('.').slice(1);
+  return afterWildcard.length < 2;
 }
 
 function readStoredKey({ code, stdout }) {
