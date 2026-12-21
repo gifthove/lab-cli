@@ -14,7 +14,7 @@ async function lab(args, options = {}) {
   const output = { out: '', err: '' };
   const reached = [];
   const record = (name) => async (context) => {
-    reached.push({ name, args: context.args, settings: context.settings });
+    reached.push({ name, args: context.args, settings: context.settings, specKit: context.specKit });
     return options.result ?? 0;
   };
   const code = await main(args, {
@@ -30,11 +30,12 @@ async function lab(args, options = {}) {
 }
 
 test('wrong usage exits 2 with usage and a fix, and reaches no command', async () => {
-  const cases = [[], ['delete'], ['toString'], ['doctor', 'extra'], ['create'], ['create', 'demo'], ['run'], ['run', 'a', 'b']];
+  const cases = [[], ['delete'], ['toString'], ['doctor', 'extra'], ['create'], ['create', 'demo'], ['run'], ['run', 'a', 'b'],
+    ['create', 'demo', '--no-speckit'], ['run', 'demo', '--no-speckit'], ['doctor', '--no-speckit']];
   for (const args of cases) {
     const result = await lab(args);
     assert.equal(result.code, 2, args.join(' '));
-    assert.match(result.err, /lab create <name> <folder> \[more folders\]/);
+    assert.match(result.err, /lab create <name> <folder> \[more folders\] \[--no-speckit\]/);
     assert.match(result.err, /^Fix: .+$/m);
     assert.deepEqual(result.reached, []);
   }
@@ -70,6 +71,15 @@ test('passes arguments and the repository settings to the command', async () => 
   assert.equal(reached[0].name, 'create');
   assert.deepEqual(reached[0].args, ['demo', 'one', 'two']);
   assert.equal(reached[0].settings.agent, 'claude');
+});
+
+test('create sets up Spec Kit unless told not to, wherever the option appears', async () => {
+  assert.equal((await lab(['create', 'demo', 'one'])).reached[0].specKit, true);
+  for (const args of [['--no-speckit', 'demo', 'one'], ['demo', 'one', '--no-speckit']]) {
+    const [{ args: rest, specKit }] = (await lab(['create', ...args])).reached;
+    assert.deepEqual(rest, ['demo', 'one']);
+    assert.equal(specKit, false);
+  }
 });
 
 test('returns the exit code of the command', async () => {

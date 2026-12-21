@@ -8,12 +8,14 @@ import { BAD_INPUT, FAILED, failure } from '../src/domain/failure.js';
 import { holdsHome, loadSettingsFile, resolveFolder, resolveHome, scanFolder } from '../src/infrastructure/files.js';
 import { createRunner } from '../src/infrastructure/runner.js';
 import { createSandboxes, inspectMachine } from '../src/infrastructure/sbx.js';
+import { addFile, loadSpecKit, readSetup } from '../src/infrastructure/speckit.js';
 
 const USAGE = `Usage:
   lab doctor
-  lab create <name> <folder> [more folders]
+  lab create <name> <folder> [more folders] [--no-speckit]
   lab run <name>`;
 
+const NO_SPECKIT = '--no-speckit';
 const CONFIG_PATH = fileURLToPath(new URL('../lab.config.json', import.meta.url));
 
 // Runs one command and returns the exit code. Tests replace the second argument.
@@ -30,15 +32,26 @@ export async function main(argv, overrides = {}) {
     ...overrides,
   };
   try {
-    const [name, ...args] = argv;
+    const [name, ...rest] = argv;
+    const args = name === 'create' ? rest.filter((arg) => arg !== NO_SPECKIT) : rest;
     checkUsage(name, args);
     const settings = resolveSettings(loadSettingsFile(configPath), env);
     return await commands[name]({
       args,
       settings,
+      specKit: !rest.includes(NO_SPECKIT),
       print,
       platform: process.platform,
-      files: { resolveFolder, scanFolder, holdsHome, resolveHome: () => resolveHome(getHome), ...files },
+      files: {
+        resolveFolder,
+        scanFolder,
+        holdsHome,
+        resolveHome: () => resolveHome(getHome),
+        loadSpecKit,
+        readSetup,
+        addFile,
+        ...files,
+      },
       sandboxes: createSandboxes(run),
       inspectMachine: async () => ({ ...(await inspectMachine(run)), nodeVersion: process.versions.node }),
     });

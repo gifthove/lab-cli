@@ -36,7 +36,7 @@ async function lab(t, command, { file, env = {}, expectHosts = [], agent = 'clau
   const fake = createFakeRunner(file ? scripts[command] : []);
   const lines = [];
   const print = (line) => lines.push(line);
-  const args = command === 'create' ? ['create', 'demo', app] : ['run', 'demo'];
+  const args = command === 'create' ? ['create', 'demo', app, '--no-speckit'] : ['run', 'demo'];
   const code = await main(args, { run: fake.run, configPath, env, getHome: () => join(root, 'home'), print, printError: print });
   fake.verify();
   return { code, notes: lines.filter((line) => line.startsWith('NOTE')), text: lines.join('\n') };

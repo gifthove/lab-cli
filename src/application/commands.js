@@ -1,7 +1,8 @@
 import { evaluateChecks } from '../domain/checks.js';
 import { VARIABLES } from '../domain/config.js';
-import { failure, printable } from '../domain/failure.js';
+import { BAD_INPUT, failure, printable } from '../domain/failure.js';
 import { describeProblems, locationProblems, sameFolders, scanProblems } from '../domain/folder-safety.js';
+import { planSetup, SUPPORTED_AGENT } from '../domain/speckit.js';
 
 // Each command returns an exit code. Everything it needs from outside is passed in.
 
@@ -9,13 +10,21 @@ export async function doctor({ inspectMachine, print }) {
   return (await runChecks({ inspectMachine, print })) ? 0 : 1;
 }
 
-export async function create({ args, settings, print, inspectMachine, files, sandboxes, platform }) {
+export async function create({ args, settings, specKit, print, inspectMachine, files, sandboxes, platform }) {
   printOverrides(settings, ['allowedHosts', 'agent'], print);
+  if (specKit && settings.agent !== SUPPORTED_AGENT) {
+    throw failure(
+      `lab-cli cannot set up Spec Kit for the agent ${printable(settings.agent)}`,
+      `add --no-speckit to this command, or set the agent to ${SUPPORTED_AGENT}`,
+      BAD_INPUT,
+    );
+  }
   if (!(await runChecks({ inspectMachine, print }))) return 1;
 
   const [name, ...paths] = args;
   const home = files.resolveHome();
   const wanted = { name, agent: settings.agent, folders: safeFolders(paths, { files, home, platform }) };
+  const setup = specKit ? prepareSpecKit(wanted.folders[0], files) : null;
   const existing = await sandboxes.find(name);
   if (existing) {
     stopOnConflict(existing, wanted, platform);
@@ -31,6 +40,8 @@ export async function create({ args, settings, print, inspectMachine, files, san
     await sandboxes.allowHost(name, host);
     print(`Allowed ${host} for ${name}`);
   }
+  if (setup) addSpecKit(name, setup, { files, print });
+  else print('Skipped Spec Kit setup');
   print(`Sandbox ${name} is ready. Start it with "lab run ${name}"`);
   print('On first run, type /login inside Claude Code to sign in with your Claude subscription');
   return 0;
@@ -76,6 +87,46 @@ function safeFolders(paths, { files, home, platform }) {
     throw failure(['Refused. Nothing was changed:', ...lines.map((line) => `  ${line}`)].join('\n'), fix);
   }
   return [...folders];
+}
+
+// Works out what to add to the project, without changing it.
+function prepareSpecKit(folder, files) {
+  const provided = files.loadSpecKit();
+  const plan = planSetup(provided, files.readSetup(folder, [...provided.keys()]));
+  if (plan.blocked.length > 0) {
+    throw failure(
+      [
+        `Cannot set up Spec Kit in ${printable(folder)}. Nothing was changed. These paths cannot be read,`,
+        'lead outside the project, or mix up a file and a folder:',
+        ...plan.blocked.map((path) => `  ${path}`),
+      ].join('\n'),
+      'correct those paths, or add --no-speckit to this command',
+    );
+  }
+  return { folder, provided, plan };
+}
+
+function addSpecKit(name, { folder, provided, plan }, { files, print }) {
+  const { version, otherVersion, missing, kept } = plan;
+  const place = printable(folder);
+  if (otherVersion !== null) {
+    const found = otherVersion === 'unknown' ? '(unknown version)' : printable(otherVersion);
+    print(`Left Spec Kit ${found} in ${place} unchanged. lab-cli provides ${version}`);
+    return;
+  }
+  for (const path of missing) {
+    try {
+      files.addFile(folder, path, provided.get(path));
+    } catch {
+      throw failure(
+        `Sandbox ${name} exists, but Spec Kit setup stopped because ${path} could not be added`,
+        `check that you can write to ${place} and that the disk is not full, then rerun the same command`,
+      );
+    }
+    print(`Added ${path}`);
+  }
+  for (const path of kept) print(`Kept your own ${path}`);
+  print(`Spec Kit ${version} is ${missing.length > 0 ? 'set up' : 'already complete'} in ${place}`);
 }
 
 function stopOnConflict(existing, wanted, platform) {
