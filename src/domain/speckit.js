@@ -28,6 +28,11 @@ export function planSetup(provided, { existing, blocked }) {
   return { ...plan, missing, kept: different };
 }
 
+// The sandbox runs Linux, which cannot run these. Git on Windows can convert scripts this way.
+export function scriptsWithWindowsEndings(existing) {
+  return [...existing.keys()].filter((path) => path.endsWith('.sh') && existing.get(path).includes('\r\n'));
+}
+
 function readVersion(text) {
   try {
     const version = JSON.parse(text).speckit_version;

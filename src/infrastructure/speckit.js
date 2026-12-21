@@ -1,4 +1,4 @@
-import { closeSync, lstatSync, mkdirSync, openSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { closeSync, constants, copyFileSync, linkSync, lstatSync, mkdirSync, openSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, isAbsolute, join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -31,21 +31,36 @@ export function readSetup(folder, paths) {
   return { existing, blocked };
 }
 
-// Adds one file. Fails if it exists, and leaves nothing behind if it cannot be written completely.
-export function addFile(folder, path, text, write = writeFileSync) {
+// Adds one file. Fails if it exists. The text goes to a temporary file first, so that being stopped
+// partway never leaves an incomplete file under the final name.
+export function addFile(folder, path, text, write = writeFileSync, link = linkSync) {
   const { target, exists } = locate(folder, path);
   if (exists) throw new Error('The file already exists');
   mkdirSync(dirname(target), { recursive: true });
-  // "wx" fails if something is already there. Writing to the open file, not its path, means that a
-  // link swapped in meanwhile is not followed.
-  const file = openSync(target, 'wx', path.endsWith('.sh') ? 0o755 : 0o644);
-  let written = false;
+  const temporary = `${target}.lab-cli-tmp`;
+  rmSync(temporary, { force: true }); // left by a run that was stopped
+  // Writing to the open file, not its path, means that a link swapped in meanwhile is not followed.
+  const file = openSync(temporary, 'wx', path.endsWith('.sh') ? 0o755 : 0o644);
   try {
-    write(file, text);
-    written = true;
+    try {
+      write(file, text);
+    } finally {
+      closeSync(file);
+    }
+    publish(temporary, target, link);
   } finally {
-    closeSync(file);
-    if (!written) rmSync(target, { force: true });
+    rmSync(temporary, { force: true });
+  }
+}
+
+// Gives a finished file its final name. Unlike renaming, neither way can replace an existing file.
+function publish(temporary, target, link) {
+  try {
+    link(temporary, target);
+  } catch (error) {
+    if (error.code === 'EEXIST') throw error;
+    // Some file systems have no hard links.
+    copyFileSync(temporary, target, constants.COPYFILE_EXCL);
   }
 }
 

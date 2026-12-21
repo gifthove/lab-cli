@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { planSetup } from '../src/domain/speckit.js';
+import { planSetup, scriptsWithWindowsEndings } from '../src/domain/speckit.js';
 import { addFile, loadSpecKit, readSetup } from '../src/infrastructure/speckit.js';
 
 const VERSION_FILE = '.specify/init-options.json';
@@ -140,6 +140,44 @@ test('adds files, never replaces one, and removes a partly written one', (t) => 
   };
   assert.throws(() => addFile(folder, SKILL, 'skill', fail), /disk full/);
   assert.equal(existsSync(join(folder, SKILL)), false);
+});
+
+test('a file appears under its name only once it is complete', (t) => {
+  const folder = temporaryFolder(t);
+  addFile(folder, TEMPLATE, 'template', (file) => {
+    assert.equal(existsSync(join(folder, TEMPLATE)), false);
+    writeFileSync(file, 'template');
+  });
+  // What a run that was killed partway leaves behind.
+  const other = '.specify/templates/spec-template.md';
+  writeFileSync(join(folder, `${other}.lab-cli-tmp`), 'par');
+  addFile(folder, other, 'whole');
+  assert.equal(readFileSync(join(folder, other), 'utf8'), 'whole');
+  assert.deepEqual(readdirSync(join(folder, '.specify/templates')).sort(), ['plan-template.md', 'spec-template.md']);
+});
+
+test('works where hard links are not supported, and still never replaces a file', (t) => {
+  const folder = temporaryFolder(t);
+  const link = () => {
+    throw Object.assign(new Error('not supported'), { code: 'EPERM' });
+  };
+  addFile(folder, TEMPLATE, 'template', writeFileSync, link);
+  assert.equal(readFileSync(join(folder, TEMPLATE), 'utf8'), 'template');
+  const interrupt = (file) => {
+    writeFileSync(file, 'ours');
+    writeFileSync(join(folder, 'late.md'), 'mine');
+  };
+  for (const tryLink of [link, undefined]) {
+    rmSync(join(folder, 'late.md'), { force: true });
+    assert.throws(() => addFile(folder, 'late.md', 'ours', interrupt, tryLink));
+    assert.equal(readFileSync(join(folder, 'late.md'), 'utf8'), 'mine');
+  }
+  assert.deepEqual(readdirSync(folder).sort(), ['.specify', 'late.md']);
+});
+
+test('finds only shell scripts with Windows line endings', () => {
+  const existing = new Map([['a.sh', 'x\r\n'], ['b.sh', 'x\n'], ['c.md', 'x\r\n']]);
+  assert.deepEqual(scriptsWithWindowsEndings(existing), ['a.sh']);
 });
 
 test('scripts can be run', { skip: process.platform === 'win32' && 'Windows has no execute permission' }, (t) => {

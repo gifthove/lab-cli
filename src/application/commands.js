@@ -2,7 +2,7 @@ import { evaluateChecks } from '../domain/checks.js';
 import { VARIABLES } from '../domain/config.js';
 import { BAD_INPUT, failure, printable } from '../domain/failure.js';
 import { describeProblems, locationProblems, sameFolders, scanProblems } from '../domain/folder-safety.js';
-import { planSetup, SUPPORTED_AGENT } from '../domain/speckit.js';
+import { planSetup, scriptsWithWindowsEndings, SUPPORTED_AGENT } from '../domain/speckit.js';
 
 // Each command returns an exit code. Everything it needs from outside is passed in.
 
@@ -24,10 +24,10 @@ export async function create({ args, settings, specKit, print, inspectMachine, f
   const [name, ...paths] = args;
   const home = files.resolveHome();
   const wanted = { name, agent: settings.agent, folders: safeFolders(paths, { files, home, platform }) };
-  const setup = specKit ? prepareSpecKit(wanted.folders[0], files) : null;
   const existing = await sandboxes.find(name);
+  if (existing) stopOnConflict(existing, wanted, platform);
+  const setup = specKit ? prepareSpecKit(wanted.folders[0], files, existing) : null;
   if (existing) {
-    stopOnConflict(existing, wanted, platform);
     print(`Sandbox ${name} already exists`);
   } else {
     print(`Creating sandbox ${name}. The first time can take a few minutes...`);
@@ -90,12 +90,14 @@ function safeFolders(paths, { files, home, platform }) {
 }
 
 // Works out what to add to the project, without changing it.
-function prepareSpecKit(folder, files) {
+function prepareSpecKit(folder, files, sandbox) {
   const provided = files.loadSpecKit();
-  const plan = planSetup(provided, files.readSetup(folder, [...provided.keys()]));
+  const state = files.readSetup(folder, [...provided.keys()]);
+  const plan = planSetup(provided, state);
   if (plan.blocked.length > 0) {
     throw failure(
       [
+        ...(sandbox ? [`Sandbox ${sandbox.name} exists, but its Spec Kit setup cannot continue.`] : []),
         `Cannot set up Spec Kit in ${printable(folder)}. Nothing was changed. These paths cannot be read,`,
         'lead outside the project, or mix up a file and a folder:',
         ...plan.blocked.map((path) => `  ${path}`),
@@ -103,12 +105,16 @@ function prepareSpecKit(folder, files) {
       'correct those paths, or add --no-speckit to this command',
     );
   }
-  return { folder, provided, plan };
+  return { folder, provided, plan, unusable: scriptsWithWindowsEndings(state.existing) };
 }
 
-function addSpecKit(name, { folder, provided, plan }, { files, print }) {
+function addSpecKit(name, { folder, provided, plan, unusable }, { files, print }) {
   const { version, otherVersion, missing, kept } = plan;
   const place = printable(folder);
+  if (unusable.length > 0) {
+    print(`WARN  Windows line endings stop these Spec Kit scripts working in the sandbox: ${unusable.join(', ')}`);
+    print('      Fix: convert them to LF line endings, and add "*.sh text eol=lf" to .gitattributes so that Git keeps them');
+  }
   if (otherVersion !== null) {
     const found = otherVersion === 'unknown' ? '(unknown version)' : printable(otherVersion);
     print(`Left Spec Kit ${found} in ${place} unchanged. lab-cli provides ${version}`);
