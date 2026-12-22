@@ -1,29 +1,19 @@
 import { spawn } from 'node:child_process';
 
-// The only programs lab-cli may start. Node cannot start a Windows .cmd file without a shell.
-const TOOLS = {
-  sbx: { cmdOnWindows: false },
-  git: { cmdOnWindows: false },
-  az: { cmdOnWindows: true },
-};
+// The only programs lab-cli may start. It never uses a shell, which would interpret special characters in arguments.
+const TOOLS = ['sbx', 'git'];
 
-const SAFE_IN_SHELL = /^[A-Za-z0-9\-_.=/]+$/;
-
-// Returns run(tool, args, options). Tests pass their own `start` and `platform`.
-export function createRunner({ start = spawn, platform = process.platform } = {}) {
+// Returns run(tool, args, options). Tests pass their own `start`.
+export function createRunner({ start = spawn } = {}) {
   return async function run(tool, args = [], { interactive = false } = {}) {
-    if (!Object.hasOwn(TOOLS, tool)) throw new Error(`Unknown tool: ${tool}`);
-    const shell = platform === 'win32' && TOOLS[tool].cmdOnWindows;
+    if (!TOOLS.includes(tool)) throw new Error(`Unknown tool: ${tool}`);
     const options = {
-      shell,
+      shell: false,
       stdio: interactive ? 'inherit' : ['ignore', 'pipe', 'pipe'],
       windowsHide: !interactive,
     };
-    if (interactive) return attached(() => finish(start(tool, args, options)));
-    if (!shell) return finish(start(tool, args, options));
-
-    if (!args.every((arg) => SAFE_IN_SHELL.test(arg))) throw new Error(`Unsafe shell argument for ${tool}`);
-    return finish(start([tool, ...args].join(' '), [], options));
+    const begin = () => finish(start(tool, args, options));
+    return interactive ? attached(begin) : begin();
   };
 }
 

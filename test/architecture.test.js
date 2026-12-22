@@ -53,6 +53,16 @@ test('the application does not depend on infrastructure', () => {
   }
 });
 
+// Principle VII of the constitution. Cut something instead of raising a limit.
+test('lab-cli stays small enough to read', () => {
+  const lines = (files) => files.reduce((total, file) => total + read(file).trimEnd().split('\n').length, 0);
+  const sizes = [
+    ['bin and src', lines([...sourceFiles('bin'), ...sourceFiles('src')]), 1400],
+    ['README.md', lines(['README.md']), 500],
+  ];
+  for (const [part, size, limit] of sizes) assert.ok(size <= limit, `${part}: ${size} lines, and the limit is ${limit}`);
+});
+
 test('there are no npm dependencies', () => {
   const manifest = JSON.parse(read('package.json'));
   for (const key of Object.keys(manifest)) assert.doesNotMatch(key, /dependencies/i);

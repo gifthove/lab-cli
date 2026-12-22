@@ -144,7 +144,8 @@ confirm which value takes effect.
 - **FR-005**: The API key check MUST use only the names of stored secrets, never their values.
 - **FR-006**: A check that cannot be completed MUST be reported as FAIL.
 - **FR-026**: `doctor` MUST check the machine's sbx network preset. Open MUST be reported as FAIL, and
-  Balanced and Locked Down as OK. If no preset is chosen or it cannot be determined, FR-006 applies.
+  Balanced and Locked Down as OK. If it cannot be determined, FR-006 applies. Replaced in part by
+  `006-locked-down-and-size-limit`: having no preset is OK too, because access is then denied by default.
 
 **Sandbox creation (`create`)**
 

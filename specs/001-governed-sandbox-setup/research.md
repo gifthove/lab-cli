@@ -27,8 +27,7 @@ not documented and need a real sbx.
   Windows `.cmd` file is started through a shell, and only with fixed arguments defined in the code.
 - **Rationale**: Node refuses to start `.cmd` files without a shell. A shell would interpret special
   characters in user input, so user input never reaches one.
-- **Scope**: `az` is such a tool, but no requirement uses it. The runner supports it; no `az` check or
-  feature is planned.
+- **Replaced in part**: `006-locked-down-and-size-limit` removed `az`, the only such tool, and the shell path.
 
 ## R4. Creating and starting sandboxes
 
@@ -86,8 +85,8 @@ not documented and need a real sbx.
   rules. An allow that is effectively open (`**`, `*.com`, `0.0.0.0/0` and similar) means Open. An
   active deny for `**` plus allows marked `created_via: default` means Balanced. Anything else is
   unknown and fails. Only Balanced output has been seen.
-- **Locked Down is not recognized yet**: the deny for `**` is sbx's own fallback, so it may look the same
-  with no preset chosen. Until real output shows a difference, `doctor` fails on Locked Down.
+- **Replaced by `006-locked-down-and-size-limit`**: denied by default is enough for `doctor` to pass, because Locked Down and
+  no preset are both at least as strict as Balanced. The marks on Balanced's rules are no longer read.
 - **Agent hosts**: sbx adds rules for the agent's own hosts to each sandbox, whatever the preset.
 - **Also**: sbx prompts for a preset if none is chosen, so `create` must run it with `--no-input`.
 

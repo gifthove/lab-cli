@@ -59,9 +59,12 @@ Rationale: engineers use all three, and governance must not depend on which mach
 
 ### VII. Small and Readable
 
-- A new team member MUST be able to read all of lab-cli in 30 minutes.
+- A new team member MUST be able to read all the code that lab-cli runs, in `bin` and `src`, in 60 minutes.
+- That code MUST NOT exceed 1,400 lines, and the README MUST NOT exceed 500. An automated test MUST enforce both.
+- The README is outside the reading time, because people look things up in it. Tests, specifications and the bundled
+  Spec Kit files do not count towards any limit.
 - Code MUST favor plain, direct constructs over abstractions that serve only hypothetical needs.
-- A change that would push the tool past the 30-minute limit MUST remove or simplify something else.
+- A change that would pass a limit MUST remove or simplify something else.
 
 Rationale: people trust and maintain a security tool more readily when they can read all of it.
 
@@ -89,6 +92,15 @@ Rationale: people trust and maintain a security tool more readily when they can 
   governance rule incompatibly, MINOR adds or materially expands one, and PATCH clarifies wording
   without changing meaning.
 - **Compliance review**: Every change review MUST confirm compliance with all seven principles.
-  Each release MUST include a check that the tool still meets Principle VII.
+  Each release MUST include a check that the tool still meets Principle VII. Before the
+  first release under version 2.0.0, someone new to the code MUST read all of it, and the time MUST be recorded.
 
-**Version**: 1.1.0 | **Ratified**: 2026-12-21 | **Last Amended**: 2026-12-21
+### Amendments
+
+- **2.0.0 (2026-12-22)**: Principle VII said that all of lab-cli can be read in 30 minutes. That was not true: the
+  code had 1,387 lines and the README 492, and the check that each release requires was never completed. The new
+  limits are explicit and tested. The 60 minutes is an estimate until the first timed reading. If that takes
+  longer, code is cut and the limit stays. **Effect on existing code**: it fits, with little room to grow. The
+  planned pull tool of about 300 lines does not fit without equal cuts.
+
+**Version**: 2.0.0 | **Ratified**: 2026-12-21 | **Last Amended**: 2026-12-22

@@ -7,7 +7,7 @@ const ready = {
   gitInstalled: true,
   nodeVersion: '20.0.0',
   signedIn: true,
-  networkPreset: 'balanced',
+  networkDefault: 'deny',
   anthropicKeyStored: false,
 };
 
@@ -32,7 +32,7 @@ test('each problem fails only its own check, with a one-line fix', () => {
     [{ gitInstalled: false }, 'git'],
     [{ nodeVersion: '19.9.0' }, 'node'],
     [{ signedIn: false }, 'sbx sign-in'],
-    [{ networkPreset: 'open' }, 'network preset'],
+    [{ networkDefault: 'open' }, 'network preset'],
   ];
   for (const [changes, name] of cases) {
     const outcome = evaluate(changes);
@@ -44,20 +44,19 @@ test('each problem fails only its own check, with a one-line fix', () => {
 
 test('a check that could not be completed fails', () => {
   assert.deepEqual(failed(evaluate({ signedIn: null })), ['sbx sign-in']);
-  assert.deepEqual(failed(evaluate({ networkPreset: null })), ['network preset']);
-  assert.deepEqual(failed(evaluate({ networkPreset: 'something-new' })), ['network preset']);
+  assert.deepEqual(failed(evaluate({ networkDefault: null })), ['network preset']);
+  assert.deepEqual(failed(evaluate({ networkDefault: 'something-new' })), ['network preset']);
   assert.deepEqual(failed(evaluate({ nodeVersion: 'unknown' })), ['node']);
   assert.deepEqual(failed(evaluate({ anthropicKeyStored: null })), ['secret store']);
   assert.equal(evaluateChecks({}).ok, false);
 });
 
-test('Node 20 and later pass, and so does Locked Down', () => {
+test('Node 20 and later pass', () => {
   for (const nodeVersion of ['20.0.0', '24.1.0', '100.0.0']) assert.equal(evaluate({ nodeVersion }).ok, true);
-  assert.equal(evaluate({ networkPreset: 'locked-down' }).ok, true);
 });
 
 test('a missing sbx fails every check that needs it and points to the sbx fix', () => {
-  const outcome = evaluate({ sbxInstalled: false, signedIn: null, networkPreset: null, anthropicKeyStored: null });
+  const outcome = evaluate({ sbxInstalled: false, signedIn: null, networkDefault: null, anthropicKeyStored: null });
   assert.deepEqual(failed(outcome), ['sbx', 'sbx sign-in', 'network preset', 'secret store']);
   const fixes = new Set(outcome.checks.filter((check) => !check.ok).map((check) => check.fix));
   assert.equal(fixes.size, 1);

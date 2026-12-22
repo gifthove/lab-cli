@@ -7,7 +7,7 @@ Example names used throughout: folder `dev`, project and sandbox `my-app`, exist
 | # | Section | Must contain |
 |---|---|---|
 | 1 | What lab-cli does | Three sentences at most, and that the protection is not yet confirmed on a real sandbox |
-| 2 | Before you start | Supported systems, programs to install with links, `sbx login`, `sbx policy init balanced`, Claude subscription |
+| 2 | Before you start | Supported systems, programs to install with links, `sbx login`, `sbx policy init deny-all`, Claude subscription |
 | 3 | Step 1: Get lab-cli | Commands A |
 | 4 | Step 2: Start a new project | Commands B |
 | 5 | Or use an existing repository | Checks, then commands C |
@@ -62,7 +62,7 @@ Each procedure starts by naming the folder the engineer is in, and says so again
 | What the engineer sees | Answer must cover |
 |---|---|
 | `lab` is not found or not allowed to run | `lab.cmd` in PowerShell, or `node ../lab-cli/bin/lab.js` |
-| `FAIL` from `lab doctor` | Follow the `Fix:` line. The Locked Down preset always fails for now |
+| `FAIL` from `lab doctor` | Follow the `Fix:` line. Locked Down passes |
 | Home folder or drive root refused | Use a folder of its own |
 | Credential file refused | Move it out, or list a harmless one in `.labignore`. Never list a real credential |
 | Repository layout refused | Use the main checkout, or move nested repositories out |

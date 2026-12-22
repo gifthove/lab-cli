@@ -23,14 +23,14 @@ async function inspect({ git = {}, list = {}, policy = {}, secrets = {} } = {}) 
   return facts;
 }
 
-const presetFor = async (rules) => (await inspect({ policy: { stdout: JSON.stringify({ rules }) } })).networkPreset;
+const defaultFor = async (rules) => (await inspect({ policy: { stdout: JSON.stringify({ rules }) } })).networkDefault;
 
 test('describes a ready machine', async () => {
   assert.deepEqual(await inspect(), {
     gitInstalled: true,
     sbxInstalled: true,
     signedIn: true,
-    networkPreset: 'balanced',
+    networkDefault: 'deny',
     anthropicKeyStored: false,
   });
 });
@@ -44,7 +44,7 @@ test('asks sbx nothing more when it is missing', async () => {
     gitInstalled: false,
     sbxInstalled: false,
     signedIn: null,
-    networkPreset: null,
+    networkDefault: null,
     anthropicKeyStored: null,
   });
   fake.verify();
@@ -58,46 +58,55 @@ test('is not signed in when sbx fails or its output is not a list', async () => 
   assert.equal((await inspect({ list: { stdout: '[]' } })).signedIn, true);
 });
 
-test('recognizes Balanced by the rules it adds', async () => {
-  assert.equal(await presetFor(balancedPolicy.rules), 'balanced');
+test('the rules that Balanced adds are not effectively open', async () => {
+  assert.equal(await defaultFor(balancedPolicy.rules), 'deny');
   // Wildcards in the real Balanced rules.
   const resources = [
     '**.openai.com:443', '**.gcr.io:443', '**.pki.goog:80', '**.gvt1.com:443', 'crl*.digicert.com:80',
     '*.one.digicert.co.jp:80', '**.data.mcr.microsoft.com:443', 'dhi.io:80',
   ];
-  assert.equal(await presetFor([networkRule({ resources }), denyByDefault]), 'balanced');
+  assert.equal(await defaultFor([networkRule({ resources }), denyByDefault]), 'deny');
 });
 
-test('treats any machine-wide rule that is effectively open as Open', async () => {
+test('any machine-wide rule that is effectively open counts, even with a denial by default', async () => {
   const wide = ['**', '*', '**:443', '**:*', '*.*', '**.*', '**.com', '*.com:443', 'example.*', '0.0.0.0/0', '0.0.0.0/1', '0.0.0.0/0:443', '::/0'];
   for (const resource of wide) {
     const rule = networkRule({ resources: ['a.example.com', resource], provenance: { created_via: 'added' } });
-    assert.equal(await presetFor([...balancedPolicy.rules, rule]), 'open', resource);
+    assert.equal(await defaultFor([...balancedPolicy.rules, rule]), 'open', resource);
   }
   const narrow = networkRule({ resources: ['10.0.0.0/8', '192.168.1.1/32', '*.example.com', '2001:db8::/32'] });
-  assert.equal(await presetFor([...balancedPolicy.rules, narrow]), 'balanced');
+  assert.equal(await defaultFor([...balancedPolicy.rules, narrow]), 'deny');
 });
 
-test('the preset is unknown when nothing shows that one was chosen', async () => {
-  assert.equal(await presetFor(fallbackOnlyPolicy.rules), null);
+test('denied by default is enough, with Locked Down or with no preset', async () => {
+  assert.equal(await defaultFor(fallbackOnlyPolicy.rules), 'deny');
   const added = networkRule({ provenance: { created_via: 'added' } });
-  assert.equal(await presetFor([added, denyByDefault]), null);
+  assert.equal(await defaultFor([added, denyByDefault]), 'deny');
+  assert.equal(await defaultFor([networkRule({ status: 'inactive' }), denyByDefault]), 'deny');
 });
 
-test('rules for one sandbox do not decide the preset', async () => {
-  const wide = networkRule({ resources: ['**'], applies_to: 'sandbox:demo', scope: 'sandbox:demo' });
-  assert.equal(await presetFor([...balancedPolicy.rules, wide]), 'balanced');
-});
-
-test('the preset is unknown without an active deny-by-default rule or readable output', async () => {
-  assert.equal(await presetFor([networkRule()]), null);
-  assert.equal(await presetFor([]), null);
-  assert.equal(await presetFor([{ ...denyByDefault, status: 'inactive' }]), null);
-  for (const rules of [undefined, [null], [{ ...denyByDefault, resources: undefined }]]) {
-    assert.equal(await presetFor(rules), null);
+test('a denial that does not cover every TCP connection is not enough', async () => {
+  for (const actions of [['net:connect:udp'], ['net:http:post'], [], undefined, 'net:connect:tcp']) {
+    assert.equal(await defaultFor([networkRule(), { ...denyByDefault, actions }]), null, String(actions));
   }
-  assert.equal((await inspect({ policy: { code: 1 } })).networkPreset, null);
-  assert.equal((await inspect({ policy: { stdout: 'text' } })).networkPreset, null);
+  assert.equal(await defaultFor([{ ...denyByDefault, actions: ['net:connect:tcp'] }]), 'deny');
+});
+
+test('rules for one sandbox do not decide the default', async () => {
+  const wide = networkRule({ resources: ['**'], applies_to: 'sandbox:demo', scope: 'sandbox:demo' });
+  assert.equal(await defaultFor([...balancedPolicy.rules, wide]), 'deny');
+  assert.equal(await defaultFor([networkRule(), { ...denyByDefault, applies_to: 'sandbox:demo' }]), null);
+});
+
+test('the default is unknown without an active deny-by-default rule or readable output', async () => {
+  assert.equal(await defaultFor([networkRule()]), null);
+  assert.equal(await defaultFor([]), null);
+  assert.equal(await defaultFor([{ ...denyByDefault, status: 'inactive' }]), null);
+  for (const rules of [undefined, [null], [{ ...denyByDefault, resources: undefined }]]) {
+    assert.equal(await defaultFor(rules), null);
+  }
+  assert.equal((await inspect({ policy: { code: 1 } })).networkDefault, null);
+  assert.equal((await inspect({ policy: { stdout: 'text' } })).networkDefault, null);
 });
 
 test('recognizes a stored Anthropic credential by name', async () => {

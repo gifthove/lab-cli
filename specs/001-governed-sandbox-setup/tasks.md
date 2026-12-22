@@ -152,7 +152,7 @@ confirm which value takes effect
 ## Phase 7: Polish & Cross-Cutting Concerns
 
 - [X] T038 [P] Write `README.md` with prerequisites, the three commands, settings, `.labignore`, and the limits recorded in the spec and research.md R9 and R10
-- [ ] T039 Review everything in `bin/` and `src/` against Principle VII: simplify anything unclear, and have someone new to the code confirm that they can read it in 30 minutes
+- [ ] T039 Review everything in `bin/` and `src/` against Principle VII: simplify anything unclear, and have someone new to the code confirm that they can read it in 30 minutes (Replaced by `006-locked-down-and-size-limit` T012: 1,400 lines and 60 minutes)
 - [ ] T040 Confirm that `.github/workflows/test.yml` passes on Windows, macOS and Ubuntu
 - [ ] T041 Follow `specs/001-governed-sandbox-setup/quickstart.md` on Windows, macOS and Ubuntu with a real sbx, and time the first run against SC-001
 
@@ -224,7 +224,7 @@ Task: T023 create tests in test/create.test.js
 
 ## Phase 9: Convergence
 
-- [ ] T045 Make `readPreset` in `src/infrastructure/sbx.js` return Locked Down, so that `doctor` prints OK, using the difference between real Locked Down and no-preset output recorded in T004; add both samples to `test-support/sbx-samples.js`, test them in `test/sbx.test.js`, and remove the related limit from `src/domain/checks.js` and `README.md` (blocked by T004) per FR-026 (contradicts)
+- [X] T045 (Replaced by `006-locked-down-and-size-limit` T001 and T002, without needing T004) Make `readPreset` in `src/infrastructure/sbx.js` return Locked Down, so that `doctor` prints OK, using the difference between real Locked Down and no-preset output recorded in T004; add both samples to `test-support/sbx-samples.js`, test them in `test/sbx.test.js`, and remove the related limit from `src/domain/checks.js` and `README.md` (blocked by T004) per FR-026 (contradicts)
 - [ ] T046 Confirm from the signed-out output recorded in T004 that `inspectMachine` in `src/infrastructure/sbx.js` reports a signed-out user, correct the check if `sbx ls` still succeeds, and test the real output in `test/sbx.test.js` and `test/doctor.test.js` (blocked by T004) per FR-001 and US1/AC3 (partial)
 - [X] T047 Refuse the home folder, and any folder that contains it, when reached by another path such as `\\localhost\C$\Users\sam` or `/System/Volumes/Data/Users/sam`, by comparing file system identity in `src/infrastructure/files.js` as well as path text, with tests in `test/files.test.js` and `test/create.test.js` per FR-010 and SC-002 (partial)
 - [X] T048 Look up the home folder inside the error handling of `main` in `bin/lab.js`, stop with exit code 1 and a one-line fix when `create` cannot determine it, and test this in `test/lab.test.js` per FR-025 (partial)

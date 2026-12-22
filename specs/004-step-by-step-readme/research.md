@@ -44,7 +44,7 @@ From Docker's documentation:
 - `sbx cp SANDBOX:/absolute/path DESTINATION` copies files or folders. The sandbox path must be absolute.
 - `sbx stop SANDBOX` keeps the sandbox and its state.
 - `sbx rm SANDBOX` asks first and cannot be undone. Mounted folders on the host stay.
-- `sbx policy init balanced` chooses the preset, and works only while none is set. `sbx policy reset` deletes every local rule, so the
+- `sbx policy init deny-all` chooses Locked Down (`balanced` until `006-locked-down-and-size-limit`), and works only while none is set. `sbx policy reset` deletes every local rule, so the
   README sends engineers to the platform team before they use it.
 
 ## R8. Walkthrough on Linux
