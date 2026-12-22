@@ -24,7 +24,7 @@ const exitWith = (code) => (child) => child.emit('close', code);
 
 test('passes arguments as a list without a shell', async () => {
   const { start, started } = fakeStart(exitWith(0));
-  const run = createRunner({ start, platform: 'win32' });
+  const run = createRunner({ start });
   await run('sbx', ['create', 'claude', 'C:\\My Projects\\a & b']);
   assert.equal(started[0].command, 'sbx');
   assert.deepEqual(started[0].args, ['create', 'claude', 'C:\\My Projects\\a & b']);
@@ -79,31 +79,8 @@ test('Ctrl+C reaches only the interactive program, not lab-cli', async () => {
   assert.equal(process.listenerCount('SIGINT'), before);
 });
 
-test('uses a shell for .cmd tools on Windows only', async () => {
-  const windows = fakeStart(exitWith(0));
-  await createRunner({ start: windows.start, platform: 'win32' })('az', ['account', 'show']);
-  assert.equal(windows.started[0].command, 'az account show');
-  assert.equal(windows.started[0].options.shell, true);
-
-  for (const platform of ['darwin', 'linux']) {
-    const other = fakeStart(exitWith(0));
-    await createRunner({ start: other.start, platform })('az', ['account', 'show']);
-    assert.equal(other.started[0].command, 'az');
-    assert.equal(other.started[0].options.shell, false);
-  }
-});
-
-test('refuses unsafe arguments for a shell and starts nothing', async () => {
-  const { start, started } = fakeStart(exitWith(0));
-  const run = createRunner({ start, platform: 'win32' });
-  for (const arg of ['a b', 'a&b', '%PATH%', '"x"', 'a|b', 'a^b', 'a\nb', '']) {
-    await assert.rejects(run('az', [arg]), /Unsafe shell argument/);
-  }
-  assert.equal(started.length, 0);
-});
-
 test('refuses tools that are not on the fixed list', async () => {
   const { start, started } = fakeStart(exitWith(0));
-  await assert.rejects(createRunner({ start })('curl'), /Unknown tool/);
+  for (const tool of ['curl', 'az', 'toString']) await assert.rejects(createRunner({ start })(tool), /Unknown tool/);
   assert.equal(started.length, 0);
 });

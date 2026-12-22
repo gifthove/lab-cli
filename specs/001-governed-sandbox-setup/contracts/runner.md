@@ -21,9 +21,7 @@ A failing program is a result, not an exception. Callers treat anything other th
 
 ## Rules
 
-- No shell, except for tools marked as `.cmd` files when running on Windows.
-- Calls through a shell accept only fixed arguments defined in the code. The runner rejects any
-  argument containing characters outside letters, digits, `-`, `_`, `.`, `=` and `/`.
+- No shell on any system. `006-locked-down-and-size-limit` removed the exception for `.cmd` files.
 - The runner never logs arguments or output.
 
 ## Fake runner

@@ -60,7 +60,7 @@
 
 - [X] T019 Document `--read` in `README.md`: an example in the steps for new and existing projects, the option in "Commands", `.credentials.json`, answers for the new refusals, and the limits: `sudo`, credentials added later, and that what the agent reads can be sent to Anthropic and copied into the project
 - [X] T020 Break each new check on purpose in a scratch copy and confirm that a test in `test/` fails. Then run `node --test` on Node 20 and Node 24
-- [ ] T021 Measure the size of `bin/` and `src/` together with T037 in `specs/003-block-agent-git-writes/tasks.md`, and simplify if lab-cli can no longer be read in 30 minutes
+- [ ] T021 Measure the size of `bin/` and `src/` together with T037 in `specs/003-block-agent-git-writes/tasks.md`, and simplify if lab-cli can no longer be read in 30 minutes (Replaced by `006-locked-down-and-size-limit` T012: 1,400 lines and 60 minutes)
 - [ ] T022 The engineer follows `specs/005-read-only-folders/quickstart.md` with a real sbx on Windows, macOS and Ubuntu
 
 ## Dependencies

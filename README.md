@@ -32,11 +32,13 @@ Then prepare sbx, once:
    sbx login
    ```
 
-3. Choose the Balanced network preset. If sbx says that a preset is already set, go on to the next section.
+3. Choose the Locked Down network preset. Sandboxes can then reach only the hosts that they are given.
 
    ```text
-   sbx policy init balanced
+   sbx policy init deny-all
    ```
+
+   If sbx says that a preset is already set, go on. Balanced also works, but lets sandboxes reach many more hosts.
 
 ## Step 1: Get lab-cli
 
@@ -150,11 +152,7 @@ lowercase letters, digits and hyphens. The folder and the sandbox get the same n
    lab run my-app
    ```
 
-6. The first time, sign in with your Claude subscription. Type this in Claude Code and follow what it shows:
-
-   ```text
-   /login
-   ```
+6. The first time, type `/login` in Claude Code to sign in with your Claude subscription, and follow what it shows.
 
 Claude Code can now work in this folder. To leave it, type `/exit`. Next, see [Work every day](#work-every-day).
 
@@ -211,11 +209,7 @@ Replace `my-repo` with your repository's name.
    lab run my-repo
    ```
 
-7. The first time, sign in with your Claude subscription. Type this in Claude Code and follow what it shows:
-
-   ```text
-   /login
-   ```
+7. The first time, type `/login` in Claude Code to sign in with your Claude subscription, and follow what it shows.
 
 ## Share folders to read
 
@@ -292,23 +286,9 @@ The agent edits files, and you commit them. Use a terminal on your own machine, 
 Stop the sandbox first, so that the agent cannot change files while Git updates them.
 
 1. Leave Claude Code with `/exit`.
-2. Stop the sandbox. This keeps it and its files.
-
-   ```text
-   sbx stop my-app
-   ```
-
-3. Pull:
-
-   ```text
-   git pull
-   ```
-
-4. Start again:
-
-   ```text
-   lab run my-app
-   ```
+2. Stop the sandbox with `sbx stop my-app`. This keeps it and its files.
+3. Pull with `git pull`.
+4. Start again with `lab run my-app`.
 
 ## What the agent cannot do
 
@@ -335,7 +315,7 @@ Know these limits:
 - An agent that uses `sudo` in the sandbox may be able to undo the Git block. The GitHub block is outside the sandbox.
 - `sbx run` skips lab-cli's checks. Always start with `lab run`.
 - lab-cli does not control Claude cloud sessions, or a browser on your machine that is signed in to GitHub.
-- Under the Balanced network preset, sandboxes can also reach the hosts on Docker's own list.
+- Under the Balanced network preset, sandboxes can also reach the hosts on Docker's own list. Locked Down has no such list.
 
 ## If something goes wrong
 
@@ -345,7 +325,8 @@ lab-cli prints a `Fix:` line with every problem. Start there.
 |---|---|
 | `lab` is not found, or PowerShell does not allow scripts | See [The lab command does not work](#the-lab-command-does-not-work) |
 | `npm` does not run because PowerShell does not allow scripts | Use `npm.cmd link` |
-| `FAIL  network preset` | Run `sbx policy init balanced`. If another preset is set, ask your platform team before you reset it, because a reset deletes all your local sbx rules. lab-cli cannot confirm the Locked Down preset yet |
+| `FAIL  network preset` | If no preset is set, run `sbx policy init deny-all`. Otherwise see [Change the network preset](#change-the-network-preset) |
+| A download or website is blocked in the sandbox | See [Allow a host](#allow-a-host) |
 | `is your home folder or contains it`, or `is the root of a drive` | Create a folder for the project, and use that |
 | `looks like a credential file` | See [Credential files](#credential-files) |
 | `keeps its Git data outside the folder` | You are in a worktree or a submodule. Use the main checkout |
@@ -361,6 +342,22 @@ lab-cli prints a `Fix:` line with every problem. Start there.
 | `could not be read` or `could not be checked` | Run `sbx diagnose`. If it finds nothing, ask your platform team |
 | `sbx refused the GitHub rule`, `have no effect` `did not protect it as requested` or `did not share its folders as requested` | Do not use that sandbox. Send the message to your platform team |
 | `lab-cli sets access to GitHub and SSH itself` | Remove that host from `allowedHosts`. Sandboxes can already read from GitHub |
+
+### Allow a host
+
+Locked Down blocks everything that is not allowed, including package downloads from npm or PyPI. Allow only hosts you trust,
+because the agent can also send data to them.
+
+- For one sandbox: `sbx policy allow network --sandbox my-app registry.npmjs.org`
+- For everyone: the platform team adds it to `allowedHosts` in [Settings](#settings). Then run the same `lab create` command again.
+
+### Change the network preset
+
+**A reset deletes all your local sbx rules**, including the GitHub blocks of every sandbox. Ask your platform team first.
+
+1. Run `sbx policy reset`, then `sbx policy init deny-all`.
+2. For each sandbox, run the same `lab create` command as before. This restores its rules. Until then, `lab run` refuses to start it.
+3. Allow again any host that you had added yourself.
 
 ### The lab command does not work
 
@@ -475,7 +472,7 @@ folder, and lists what it added. You decide whether to commit them.
 
 ### Maintain lab-cli
 
-Run the tests in the lab-cli folder. They never call sbx, az or git.
+Run the tests in the lab-cli folder. They never call sbx or git.
 
 ```text
 node --test

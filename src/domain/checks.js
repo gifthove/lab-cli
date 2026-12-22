@@ -1,14 +1,13 @@
 const MINIMUM_NODE = 20;
-const SAFE_PRESETS = ['balanced', 'locked-down'];
 const SBX_FIX = 'install Docker Sandboxes (sbx) from https://docs.docker.com/ai/sandboxes/';
-const OPEN_FIX = 'choose the Balanced network preset in sbx, and remove machine-wide rules that allow almost any host';
-const UNKNOWN_PRESET_FIX =
-  'if no network preset is chosen in sbx, choose Balanced; if you use Locked Down, tell your platform team that lab-cli cannot confirm Locked Down yet';
+const OPEN_FIX = 'remove machine-wide sbx rules that allow almost any host; if you chose the Open preset, change it to Locked Down as the README describes';
+const UNKNOWN_DEFAULT_FIX =
+  'if no network preset is chosen, run "sbx policy init deny-all"; otherwise check that "sbx policy ls" works and denies ** by default';
 
 // Turns what was found on the machine into results. A fact that is unknown is null and fails.
 //   sbxInstalled, gitInstalled, signedIn, anthropicKeyStored: true, false or null
 //   nodeVersion: such as '20.1.0'
-//   networkPreset: 'open', 'balanced', 'locked-down' or null
+//   networkDefault: 'open', 'deny' or null
 export function evaluateChecks(facts) {
   // Without sbx, every check that needs it has the same fix.
   const sbxFix = (fix) => (facts.sbxInstalled ? fix : SBX_FIX);
@@ -19,8 +18,8 @@ export function evaluateChecks(facts) {
     check('sbx sign-in', facts.signedIn === true, sbxFix('run "sbx login"; if you are already signed in, run "sbx diagnose"')),
     check(
       'network preset',
-      SAFE_PRESETS.includes(facts.networkPreset),
-      sbxFix(facts.networkPreset === 'open' ? OPEN_FIX : UNKNOWN_PRESET_FIX),
+      facts.networkDefault === 'deny',
+      sbxFix(facts.networkDefault === 'open' ? OPEN_FIX : UNKNOWN_DEFAULT_FIX),
     ),
   ];
   if (typeof facts.anthropicKeyStored !== 'boolean') {

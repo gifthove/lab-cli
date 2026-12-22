@@ -172,7 +172,7 @@ test('stops when sbx cannot create the sandbox', async (t) => {
   const { folder, create } = setUp(t);
   const app = folder('app');
   const result = await create([app], [...checks(), list(), make([app], { code: 1, stderr: 'fake-secret' })]);
-  assertRefused(result, /Could not create/);
+  assertRefused(result, /Could not create[^]*sbx policy init deny-all[^]*sbx diagnose/);
   assert.doesNotMatch(result.out + result.err, /fake-secret/);
 });
 

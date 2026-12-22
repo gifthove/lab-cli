@@ -27,7 +27,7 @@ export function networkRule(changes) {
   };
 }
 
-// sbx's own fallback. It does not show that a preset was chosen.
+// sbx's own fallback. It is there with every preset, and does not show which one was chosen.
 export const denyByDefault = networkRule({
   id: 'default-deny-all',
   decision: 'deny',
@@ -48,7 +48,7 @@ export const addedRule = networkRule({
 });
 
 export const balancedPolicy = { rules: [networkRule(), allFiles, addedRule, denyByDefault] };
-// Not recorded from a real sbx: what is left when no preset rule for the network exists.
+// Not recorded from a real sbx: what Locked Down, or no preset, is expected to leave.
 export const fallbackOnlyPolicy = { rules: [allFiles, addedRule, denyByDefault] };
 
 // From "sbx inspect demo --json" (sbx v0.57.0), without the fields that lab-cli does not read.

@@ -11,20 +11,24 @@ export async function inspectMachine(run) {
     gitInstalled: git.found && git.code === 0,
     sbxInstalled: list.found,
     signedIn: null,
-    networkPreset: null,
+    networkDefault: null,
     anthropicKeyStored: null,
   };
   if (!list.found) return facts;
   return {
     ...facts,
     signedIn: Array.isArray(readJson(list)),
-    networkPreset: readPreset(await sbx(run, ['policy', 'ls', '--json'])),
+    networkDefault: readNetworkDefault(await sbx(run, ['policy', 'ls', '--json'])),
     // -q lists names only, so no secret value ever reaches lab-cli.
     anthropicKeyStored: readStoredKey(await sbx(run, ['secret', 'ls', '--service', 'anthropic', '-q'])),
   };
 }
 
 const UNRECOGNIZED = 'run "sbx diagnose". If it finds nothing, ask your platform team to check this sbx version';
+
+// sbx needs a preset, and cannot ask for one here.
+const CANNOT_CREATE =
+  'if no network preset is chosen, run "sbx policy init deny-all"; otherwise run "sbx diagnose". Then rerun this command';
 
 // The sandbox operations that create and run need.
 export function createSandboxes(run) {
@@ -47,7 +51,7 @@ export function createSandboxes(run) {
     async create({ name, agent, folders, readOnly, context }) {
       const paths = [...folders, ...[...readOnly, ...context].map((path) => `${path}:ro`)];
       const { code } = await run('sbx', ['create', '--no-input', '--name', name, '--static-mcp', 'none', agent, ...paths]);
-      if (code !== 0) throw failure(`Could not create sandbox ${name}`, 'run "sbx diagnose", then rerun this command');
+      if (code !== 0) throw failure(`Could not create sandbox ${name}`, CANNOT_CREATE);
     },
 
     // Returns { mounts, fixedTools, toolServers }: what can only be set when a sandbox is created.
@@ -179,22 +183,18 @@ function isTextList(value) {
   return Array.isArray(value) && value.every((item) => typeof item === 'string');
 }
 
-// sbx does not name the preset, so work it out from the machine-wide network rules. Locked Down looks
-// the same as having no preset, as far as we know, so it is reported as unknown.
-function readPreset(result) {
+// Returns what happens to a host that has no rule: 'open', 'deny' or null if that is unclear. sbx does not name
+// the preset, and it does not matter: Balanced, Locked Down and no preset all deny by default.
+function readNetworkDefault(result) {
   const rules = readRules(result);
   if (!rules) return null;
 
   const machineWide = rules.filter((rule) => rule.resource_type === 'network' && rule.applies_to === 'all');
-  const allows = machineWide.filter((rule) => rule.decision === 'allow');
-  if (allows.some((rule) => rule.resources.some(isEffectivelyOpen))) return 'open';
+  if (machineWide.some((rule) => rule.decision === 'allow' && rule.resources.some(isEffectivelyOpen))) return 'open';
 
-  const deniesByDefault = machineWide.some(
-    (rule) => rule.decision === 'deny' && rule.status === 'active' && rule.resources.includes('**'),
-  );
-  // Rules that a person added do not show that a preset was chosen.
-  const addsPresetRules = allows.some((rule) => rule.status === 'active' && rule.provenance?.created_via === 'default');
-  return deniesByDefault && addsPresetRules ? 'balanced' : null;
+  // A denial can be limited, for example to UDP. Only one that covers TCP connections stops web traffic.
+  const denials = machineWide.filter((rule) => rule.decision === 'deny' && rule.status === 'active' && rule.resources.includes('**'));
+  return denials.some((rule) => isTextList(rule.actions) && rule.actions.includes('net:connect:tcp')) ? 'deny' : null;
 }
 
 // True for address ranges such as 0.0.0.0/0, and for wildcards not followed by a full domain: *.com

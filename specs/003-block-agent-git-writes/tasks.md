@@ -89,7 +89,7 @@ does what the design says. They do not show that sbx enforces it. T038 does.
 - [X] T034 [P] (Done in `specs/004-step-by-step-readme`) Document in `README.md`: what is blocked, what stops working (D4), the pull, recovery for older sandboxes, and the limits, including `sudo`, direct use of `sbx run`, cloud sessions and the untested assumptions
 - [ ] T035 [P] Add `node --test test-git/pull.test.js` as a step in `.github/workflows/test.yml`
 - [ ] T036 Run `node --test` and `node --test test-git/pull.test.js` on Node 20 and Node 24
-- [ ] T037 Measure the size of `bin` and `src`, and check with the engineer that lab-cli can still be read in 30 minutes. If not, simplify, or drop Phase 6
+- [ ] T037 Measure the size of `bin` and `src`, and check with the engineer that lab-cli can still be read in 30 minutes. If not, simplify, or drop Phase 6 (Replaced by `006-locked-down-and-size-limit` T012: 1,400 lines and 60 minutes). The pull tool in Phase 6 does not fit without equal cuts
 - [ ] T038 **Before anyone relies on this**: the engineer follows `specs/003-block-agent-git-writes/quickstart.md` with a real sbx and a disposable GitHub repository, on Windows, macOS and Ubuntu. If a GitHub write gets through, do not release
 
 ## Dependencies

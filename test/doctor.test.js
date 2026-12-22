@@ -53,13 +53,22 @@ test('the Open network preset fails', async () => {
   const rules = [networkRule({ resources: ['**'] }), denyByDefault];
   const { code, text } = await doctor({ policy: { stdout: JSON.stringify({ rules }) } });
   assert.equal(code, 1);
-  assert.match(text, /^FAIL {2}network preset\n {6}Fix: .+$/m);
+  assert.match(text, /^FAIL {2}network preset\n {6}Fix: .*change it to Locked Down.*$/m);
 });
 
-test('a machine with no sign of a chosen preset fails', async () => {
+test('denied by default passes without any preset rule, and no preset is named', async () => {
   const { code, text } = await doctor({ policy: { stdout: JSON.stringify(fallbackOnlyPolicy) } });
-  assert.equal(code, 1);
-  assert.match(text, /^FAIL {2}network preset\n {6}Fix: .*cannot confirm Locked Down yet.*$/m);
+  assert.equal(code, 0);
+  assert.match(text, /^OK {4}network preset$/m);
+  assert.doesNotMatch(text, /Locked Down|Balanced/);
+});
+
+test('rules that are unreadable or deny nothing fail, and the fix recommends Locked Down', async () => {
+  for (const policy of [{ code: 1 }, { stdout: 'text' }, { stdout: JSON.stringify({ rules: [networkRule()] }) }]) {
+    const { code, text } = await doctor({ policy });
+    assert.equal(code, 1);
+    assert.match(text, /^FAIL {2}network preset\n {6}Fix: .*"sbx policy init deny-all".*$/m);
+  }
 });
 
 test('a missing sbx fails every check that needs it', async () => {

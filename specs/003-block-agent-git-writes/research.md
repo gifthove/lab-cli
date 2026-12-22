@@ -86,8 +86,8 @@ No protection is **confirmed by a probe**. The engineer chose to go ahead on ass
 - **Gap under Balanced**: that preset allows code hosts, deny rules cannot have exceptions, and lab-cli must not
   change machine-wide rules. So "block every `POST` except fetch" cannot be written. The remaining `POST` paths on
   `github.com` are website forms, which should need a signed-in browser session.
-- **Safest alternative**: Locked Down has no host allow, so only the listed requests would pass. `doctor` cannot
-  recognize that preset yet. Not required: the remaining paths are accepted as an assumption.
+- **Safest alternative**: Locked Down has no host allow, so only the listed requests would pass. The README
+  recommends it since `006-locked-down-and-size-limit`. Not required: the remaining paths are accepted as an assumption.
 - **Host names**: Docker documents cases where a blocked host that shares an address with an allowed one can be
   reached. Probe D includes a mismatched host name.
 

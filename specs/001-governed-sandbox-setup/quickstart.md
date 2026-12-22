@@ -4,7 +4,7 @@ Expected output and exit codes are defined in [contracts/cli.md](./contracts/cli
 
 ## Automated tests
 
-Needs only Node 20 or later. sbx, az and git are not called.
+Needs only Node 20 or later. sbx and git are not called.
 
 ```text
 node --test
